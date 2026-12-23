@@ -107,10 +107,10 @@ internal static class Demo
             Option(Attr("value", "Start"), start),
             Option(Attr("value", "End"), end)));
 
-    public static NwUi.Contrib.Virtual.VirtualAnchorMode Mode(string value) =>
-        value == "Start" ? NwUi.Contrib.Virtual.VirtualAnchorMode.Start
-        : value == "End" ? NwUi.Contrib.Virtual.VirtualAnchorMode.End
-        : NwUi.Contrib.Virtual.VirtualAnchorMode.None;
+    public static VirtualAnchorMode Mode(string value) =>
+        value == "Start" ? VirtualAnchorMode.Start
+        : value == "End" ? VirtualAnchorMode.End
+        : VirtualAnchorMode.None;
 
     public static int Number(string text, int fallback) =>
         int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : fallback;

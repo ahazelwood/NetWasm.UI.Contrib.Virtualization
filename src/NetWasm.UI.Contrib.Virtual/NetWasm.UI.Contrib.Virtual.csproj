@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Virtual lists, grids and masonry: only what is in view is rendered, each row is measured, and the view keeps still
+       while sizes settle and items come and go. Headless: role="feed" elements and articles, no CSS and no JavaScript. -->
+  <PropertyGroup>
+    <!-- netstandard2.1: one build serves browser apps (net10.0-netwasm), server rendering and NwUi.Testing (net10.0). -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>NetWasm.UI.Contrib</RootNamespace>
+    <!-- Not NetWasm.*: that prefix on nuget.org is reserved for the NetWasm toolchain (NetWasm.UI ships as NwUi* for the same reason). -->
+    <PackageId>NwUi.Contrib.Virtual</PackageId>
+    <IsPackable>true</IsPackable>
+    <Description>Virtual lists, grids and masonry for NetWasm.UI: only what is in view is rendered, items may have any size, and what is on screen stays still while items load, change size or are added above. Paged data, load-more with bounded retries, sticky group headers, tables, right-to-left and the ARIA feed pattern. A community package, not part of NetWasm.UI.</Description>
+    <PackageTags>netwasm;wasm;webassembly;ui;signals;reactive;spa;netwasm-ui;virtual-list;virtualization;virtual-scroll;grid;masonry;infinite-scroll</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Missing XML docs are tracked by the public API baseline, not by warnings. RS0026/RS0027 (overloads with
+         optional parameters) are relaxed until 1.0, as in NetWasm.UI. -->
+    <NoWarn>$(NoWarn);CS1591;RS0026;RS0027</NoWarn>
+    <!-- An unrecorded public API change fails the build (PublicAPI.Unshipped.txt). -->
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017</WarningsAsErrors>
+    <!-- After the first release, set PackageValidationBaselineVersion to it: a breaking change then fails the pack. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt;PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NwUi" Version="$(NwUiVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+</Project>

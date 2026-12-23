@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
-using NwUi.Contrib.Virtual;
+using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
 namespace VirtualFeed;

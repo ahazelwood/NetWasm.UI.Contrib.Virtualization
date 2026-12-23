@@ -1,0 +1,11 @@
+<Project>
+  <!-- How the samples reference the package (NwUi.Contrib.Virtual): from source (default), or the packed package with
+       -p:VirtualPackageVersion=<version> and the folder holding the .nupkg in RestoreAdditionalProjectSources (CI does
+       this, to test what NuGet users get). An app of your own needs only the PackageReference. -->
+  <ItemGroup Condition="'$(VirtualPackageVersion)' != ''">
+    <PackageReference Include="NwUi.Contrib.Virtual" Version="$(VirtualPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(VirtualPackageVersion)' == ''">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\NetWasm.UI.Contrib.Virtual\NetWasm.UI.Contrib.Virtual.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,280 @@
+#nullable enable
+NetWasm.UI.Contrib.BoundedLoader
+NetWasm.UI.Contrib.BoundedLoader.Attempts.get -> int
+NetWasm.UI.Contrib.BoundedLoader.BoundedLoader(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! load, System.Action? succeeded = null, int maxAttempts = 3, int firstDelayMs = 500, System.Action? failed = null) -> void
+NetWasm.UI.Contrib.BoundedLoader.DelayBefore(int next) -> int
+NetWasm.UI.Contrib.BoundedLoader.Dispose() -> void
+NetWasm.UI.Contrib.BoundedLoader.Error.get -> System.Exception?
+NetWasm.UI.Contrib.BoundedLoader.FirstDelayMs.get -> int
+NetWasm.UI.Contrib.BoundedLoader.IsBusy.get -> bool
+NetWasm.UI.Contrib.BoundedLoader.MaxAttempts.get -> int
+NetWasm.UI.Contrib.BoundedLoader.Retry() -> void
+NetWasm.UI.Contrib.BoundedLoader.Start() -> void
+NetWasm.UI.Contrib.BoundedLoader.State.get -> NetWasm.UI.Contrib.LoadState
+NetWasm.UI.Contrib.ItemRange
+NetWasm.UI.Contrib.ItemRange.Contains(int index) -> bool
+NetWasm.UI.Contrib.ItemRange.Count.get -> int
+NetWasm.UI.Contrib.ItemRange.Equals(NetWasm.UI.Contrib.ItemRange other) -> bool
+NetWasm.UI.Contrib.ItemRange.First.get -> int
+NetWasm.UI.Contrib.ItemRange.IsEmpty.get -> bool
+NetWasm.UI.Contrib.ItemRange.ItemRange() -> void
+NetWasm.UI.Contrib.ItemRange.ItemRange(int first, int last) -> void
+NetWasm.UI.Contrib.ItemRange.Last.get -> int
+NetWasm.UI.Contrib.ItemsPage<T>
+NetWasm.UI.Contrib.ItemsPage<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
+NetWasm.UI.Contrib.ItemsPage<T>.ItemsPage(System.Collections.Generic.IReadOnlyList<T>! items, int totalCount) -> void
+NetWasm.UI.Contrib.ItemsPage<T>.TotalCount.get -> int
+NetWasm.UI.Contrib.ItemsProvider<T>
+NetWasm.UI.Contrib.LoadState
+NetWasm.UI.Contrib.LoadState.Failed = 3 -> NetWasm.UI.Contrib.LoadState
+NetWasm.UI.Contrib.LoadState.Idle = 0 -> NetWasm.UI.Contrib.LoadState
+NetWasm.UI.Contrib.LoadState.Loading = 1 -> NetWasm.UI.Contrib.LoadState
+NetWasm.UI.Contrib.LoadState.Waiting = 2 -> NetWasm.UI.Contrib.LoadState
+NetWasm.UI.Contrib.ScrollAlign
+NetWasm.UI.Contrib.ScrollAlign.Center = 1 -> NetWasm.UI.Contrib.ScrollAlign
+NetWasm.UI.Contrib.ScrollAlign.End = 2 -> NetWasm.UI.Contrib.ScrollAlign
+NetWasm.UI.Contrib.ScrollAlign.Start = 0 -> NetWasm.UI.Contrib.ScrollAlign
+NetWasm.UI.Contrib.SizeIndex
+NetWasm.UI.Contrib.SizeIndex.Add(double size) -> void
+NetWasm.UI.Contrib.SizeIndex.Count.get -> int
+NetWasm.UI.Contrib.SizeIndex.IndexAt(double offset) -> int
+NetWasm.UI.Contrib.SizeIndex.OffsetOf(int index) -> double
+NetWasm.UI.Contrib.SizeIndex.Reset(int newCount, System.Func<int, double>! sizeAt) -> void
+NetWasm.UI.Contrib.SizeIndex.Set(int index, double size) -> double
+NetWasm.UI.Contrib.SizeIndex.SizeAt(int index) -> double
+NetWasm.UI.Contrib.SizeIndex.SizeIndex(int capacity = 16) -> void
+NetWasm.UI.Contrib.SizeIndex.Total.get -> double
+VirtualAnchorMode
+VirtualAnchorMode.End = 2 -> VirtualAnchorMode
+VirtualAnchorMode.None = 0 -> VirtualAnchorMode
+VirtualAnchorMode.Start = 1 -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualLayout
+NetWasm.UI.Contrib.VirtualLayout.Feed = 0 -> NetWasm.UI.Contrib.VirtualLayout
+NetWasm.UI.Contrib.VirtualLayout.Table = 1 -> NetWasm.UI.Contrib.VirtualLayout
+NetWasm.UI.Contrib.VirtualList<T>
+NetWasm.UI.Contrib.VirtualList<T>.AnchorMode.get -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualList<T>.AnchorMode.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Count.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.DefaultSize.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.DefaultSize.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.EmptyContent.get -> NetWasm.UI.Slot?
+NetWasm.UI.Contrib.VirtualList<T>.EmptyContent.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.EstimatedSize.get -> System.Func<T, double>?
+NetWasm.UI.Contrib.VirtualList<T>.EstimatedSize.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Footer.get -> NetWasm.UI.Slot?
+NetWasm.UI.Contrib.VirtualList<T>.Footer.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.HasMore.get -> System.Func<bool>?
+NetWasm.UI.Contrib.VirtualList<T>.HasMore.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Header.get -> NetWasm.UI.Slot?
+NetWasm.UI.Contrib.VirtualList<T>.Header.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.InitialItemIndex.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.InitialItemIndex.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.InitialViewport.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.InitialViewport.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.IsAtEnd.get -> bool
+NetWasm.UI.Contrib.VirtualList<T>.IsAtStart.get -> bool
+NetWasm.UI.Contrib.VirtualList<T>.ItemElement.get -> string?
+NetWasm.UI.Contrib.VirtualList<T>.ItemElement.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Items.get -> System.Func<System.Collections.Generic.IReadOnlyList<T>!>?
+NetWasm.UI.Contrib.VirtualList<T>.Items.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.ItemsProvider.get -> NetWasm.UI.Contrib.ItemsProvider<T>?
+NetWasm.UI.Contrib.VirtualList<T>.ItemsProvider.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Key.get -> System.Func<T, object!>?
+NetWasm.UI.Contrib.VirtualList<T>.Key.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Label.get -> string?
+NetWasm.UI.Contrib.VirtualList<T>.Label.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Layout.get -> NetWasm.UI.Contrib.VirtualLayout
+NetWasm.UI.Contrib.VirtualList<T>.Layout.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.LoadError.get -> NetWasm.UI.Slot<NetWasm.UI.Contrib.BoundedLoader!>?
+NetWasm.UI.Contrib.VirtualList<T>.LoadError.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.MaxAttempts.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.MaxAttempts.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.MaxItemCount.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.MaxItemCount.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.NearEndLoader.get -> NetWasm.UI.Contrib.BoundedLoader?
+NetWasm.UI.Contrib.VirtualList<T>.NearEndThreshold.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.NearEndThreshold.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.OnEdgesChanged.get -> System.Action<bool, bool>?
+NetWasm.UI.Contrib.VirtualList<T>.OnEdgesChanged.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.OnNearEnd.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>?
+NetWasm.UI.Contrib.VirtualList<T>.OnNearEnd.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.OnRangeChanged.get -> System.Action<NetWasm.UI.Contrib.ItemRange>?
+NetWasm.UI.Contrib.VirtualList<T>.OnRangeChanged.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Overscan.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.Overscan.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.OverscanCount.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.OverscanCount.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.PageSize.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.PageSize.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Placeholder.get -> NetWasm.UI.Slot<int>?
+NetWasm.UI.Contrib.VirtualList<T>.Placeholder.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Refresh() -> void
+NetWasm.UI.Contrib.VirtualList<T>.RetryDelayMs.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.RetryDelayMs.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Row.get -> NetWasm.UI.Slot<T>?
+NetWasm.UI.Contrib.VirtualList<T>.Row.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.ScrollToIndex(int index, NetWasm.UI.Contrib.ScrollAlign align = NetWasm.UI.Contrib.ScrollAlign.Start) -> void
+NetWasm.UI.Contrib.VirtualList<T>.ScrollToKey(object! key, NetWasm.UI.Contrib.ScrollAlign align = NetWasm.UI.Contrib.ScrollAlign.Start) -> bool
+NetWasm.UI.Contrib.VirtualList<T>.ScrollsWithPage.get -> bool
+NetWasm.UI.Contrib.VirtualList<T>.ScrollsWithPage.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Sizes.get -> NetWasm.UI.Contrib.SizeIndex!
+NetWasm.UI.Contrib.VirtualList<T>.SpacerElement.get -> string?
+NetWasm.UI.Contrib.VirtualList<T>.SpacerElement.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.TableHeader.get -> NetWasm.UI.Slot?
+NetWasm.UI.Contrib.VirtualList<T>.TableHeader.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.VirtualList() -> void
+NetWasm.UI.Contrib.VirtualList<T>.Window.get -> NetWasm.UI.Contrib.ItemRange
+NetWasm.UI.Contrib.VirtualWindow
+override NetWasm.UI.Contrib.ItemRange.Equals(object? obj) -> bool
+override NetWasm.UI.Contrib.ItemRange.GetHashCode() -> int
+override NetWasm.UI.Contrib.ItemRange.ToString() -> string!
+virtual NetWasm.UI.Contrib.ItemsProvider<T>.Invoke(int start, int count, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetWasm.UI.Contrib.ItemsPage<T>!>!
+static NetWasm.UI.Contrib.ItemRange.Empty.get -> NetWasm.UI.Contrib.ItemRange
+static NetWasm.UI.Contrib.ItemRange.operator !=(NetWasm.UI.Contrib.ItemRange left, NetWasm.UI.Contrib.ItemRange right) -> bool
+static NetWasm.UI.Contrib.ItemRange.operator ==(NetWasm.UI.Contrib.ItemRange left, NetWasm.UI.Contrib.ItemRange right) -> bool
+static NetWasm.UI.Contrib.VirtualWindow.Compute(NetWasm.UI.Contrib.SizeIndex! sizes, double scrollTop, double viewport, double overscan) -> NetWasm.UI.Contrib.ItemRange
+static NetWasm.UI.Contrib.VirtualWindow.ScrollTopFor(NetWasm.UI.Contrib.SizeIndex! sizes, int index, double viewport, NetWasm.UI.Contrib.ScrollAlign align) -> double
+NetWasm.UI.Contrib.VirtualList<T>.Orientation.get -> NetWasm.UI.Contrib.VirtualOrientation
+NetWasm.UI.Contrib.VirtualList<T>.Orientation.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.Gap.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.Gap.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.ScrollPaddingStart.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.ScrollPaddingStart.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.ScrollPaddingEnd.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.ScrollPaddingEnd.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.IsGroupHeader.get -> System.Func<T, bool>?
+NetWasm.UI.Contrib.VirtualList<T>.IsGroupHeader.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.StickyOffset.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.StickyOffset.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.ScrollSeekPlaceholder.get -> NetWasm.UI.Slot<int>?
+NetWasm.UI.Contrib.VirtualList<T>.ScrollSeekPlaceholder.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.ScrollSeekVelocity.get -> double
+NetWasm.UI.Contrib.VirtualList<T>.ScrollSeekVelocity.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.ScrollIdleMs.get -> int
+NetWasm.UI.Contrib.VirtualList<T>.ScrollIdleMs.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.InitialState.get -> NetWasm.UI.Contrib.VirtualListState?
+NetWasm.UI.Contrib.VirtualList<T>.InitialState.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.IsScrolling.get -> bool
+NetWasm.UI.Contrib.VirtualList<T>.IsSeeking.get -> bool
+NetWasm.UI.Contrib.VirtualList<T>.GetState() -> NetWasm.UI.Contrib.VirtualListState!
+NetWasm.UI.Contrib.VirtualOrientation
+NetWasm.UI.Contrib.VirtualOrientation.Vertical = 0 -> NetWasm.UI.Contrib.VirtualOrientation
+NetWasm.UI.Contrib.VirtualOrientation.Horizontal = 1 -> NetWasm.UI.Contrib.VirtualOrientation
+NetWasm.UI.Contrib.VirtualListState
+NetWasm.UI.Contrib.VirtualListState.TopKey.get -> object?
+NetWasm.UI.Contrib.VirtualListState.TopOffset.get -> double
+NetWasm.UI.Contrib.VirtualListState.MeasuredCount.get -> int
+NetWasm.UI.Contrib.VirtualGrid<T>
+NetWasm.UI.Contrib.VirtualGrid<T>.VirtualGrid() -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Items.get -> System.Func<System.Collections.Generic.IReadOnlyList<T>!>?
+NetWasm.UI.Contrib.VirtualGrid<T>.Items.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Key.get -> System.Func<T, object!>?
+NetWasm.UI.Contrib.VirtualGrid<T>.Key.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Columns.get -> int
+NetWasm.UI.Contrib.VirtualGrid<T>.Columns.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.MinColumnWidth.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.MinColumnWidth.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Gap.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.Gap.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.EstimatedLineSize.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.EstimatedLineSize.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.InitialWidth.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.InitialWidth.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.InitialViewport.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.InitialViewport.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Overscan.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.Overscan.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.AnchorMode.get -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualGrid<T>.AnchorMode.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.ScrollsWithPage.get -> bool
+NetWasm.UI.Contrib.VirtualGrid<T>.ScrollsWithPage.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.ScrollPaddingStart.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.ScrollPaddingStart.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Cell.get -> NetWasm.UI.Slot<T>?
+NetWasm.UI.Contrib.VirtualGrid<T>.Cell.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Label.get -> string?
+NetWasm.UI.Contrib.VirtualGrid<T>.Label.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.OnNearEnd.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>?
+NetWasm.UI.Contrib.VirtualGrid<T>.OnNearEnd.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.NearEndThreshold.get -> double
+NetWasm.UI.Contrib.VirtualGrid<T>.NearEndThreshold.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.HasMore.get -> System.Func<bool>?
+NetWasm.UI.Contrib.VirtualGrid<T>.HasMore.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Header.get -> NetWasm.UI.Slot?
+NetWasm.UI.Contrib.VirtualGrid<T>.Header.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.Footer.get -> NetWasm.UI.Slot?
+NetWasm.UI.Contrib.VirtualGrid<T>.Footer.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.ColumnCount.get -> int
+NetWasm.UI.Contrib.VirtualGrid<T>.Window.get -> NetWasm.UI.Contrib.ItemRange
+NetWasm.UI.Contrib.VirtualGrid<T>.Lines.get -> NetWasm.UI.Contrib.VirtualList<NetWasm.UI.Contrib.VirtualGrid<T>.GridLine!>?
+NetWasm.UI.Contrib.VirtualGrid<T>.ScrollToIndex(int index, NetWasm.UI.Contrib.ScrollAlign align = NetWasm.UI.Contrib.ScrollAlign.Start) -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.GridLine
+NetWasm.UI.Contrib.VirtualGrid<T>.GridLine.Key.get -> object!
+NetWasm.UI.Contrib.VirtualGrid<T>.GridLine.Start.get -> int
+NetWasm.UI.Contrib.VirtualGrid<T>.GridLine.Cells.get -> System.Collections.Generic.IReadOnlyList<T>!
+NetWasm.UI.Contrib.VirtualGrid<T>.GridLine.Equals(NetWasm.UI.Contrib.VirtualGrid<T>.GridLine? other) -> bool
+override NetWasm.UI.Contrib.VirtualGrid<T>.GridLine.Equals(object? obj) -> bool
+override NetWasm.UI.Contrib.VirtualGrid<T>.GridLine.GetHashCode() -> int
+NetWasm.UI.Contrib.VirtualMasonry<T>
+NetWasm.UI.Contrib.VirtualMasonry<T>.VirtualMasonry() -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.Items.get -> System.Func<System.Collections.Generic.IReadOnlyList<T>!>?
+NetWasm.UI.Contrib.VirtualMasonry<T>.Items.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.Key.get -> System.Func<T, object!>?
+NetWasm.UI.Contrib.VirtualMasonry<T>.Key.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.Lanes.get -> int
+NetWasm.UI.Contrib.VirtualMasonry<T>.Lanes.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.MinLaneWidth.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.MinLaneWidth.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.Gap.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.Gap.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.EstimatedSize.get -> System.Func<T, double>?
+NetWasm.UI.Contrib.VirtualMasonry<T>.EstimatedSize.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.DefaultSize.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.DefaultSize.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.Overscan.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.Overscan.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.InitialWidth.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.InitialWidth.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.InitialViewport.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.InitialViewport.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.Item.get -> NetWasm.UI.Slot<T>?
+NetWasm.UI.Contrib.VirtualMasonry<T>.Item.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.Label.get -> string?
+NetWasm.UI.Contrib.VirtualMasonry<T>.Label.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.OnNearEnd.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>?
+NetWasm.UI.Contrib.VirtualMasonry<T>.OnNearEnd.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.NearEndThreshold.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.NearEndThreshold.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.HasMore.get -> System.Func<bool>?
+NetWasm.UI.Contrib.VirtualMasonry<T>.HasMore.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.MaxAttempts.get -> int
+NetWasm.UI.Contrib.VirtualMasonry<T>.MaxAttempts.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.RetryDelayMs.get -> int
+NetWasm.UI.Contrib.VirtualMasonry<T>.RetryDelayMs.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.LaneCount.get -> int
+NetWasm.UI.Contrib.VirtualMasonry<T>.Count.get -> int
+NetWasm.UI.Contrib.VirtualMasonry<T>.Rendered.get -> System.Collections.Generic.IReadOnlyList<int>!
+NetWasm.UI.Contrib.VirtualMasonry<T>.ContentHeight.get -> double
+NetWasm.UI.Contrib.VirtualMasonry<T>.NearEndLoader.get -> NetWasm.UI.Contrib.BoundedLoader?
+NetWasm.UI.Contrib.VirtualMasonry<T>.PlaceOf(int index) -> (int Lane, double Top)
+NetWasm.UI.Contrib.VirtualMasonry<T>.ScrollToIndex(int index) -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.AnchorMode.get -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualMasonry<T>.AnchorMode.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.FeedKeys.get -> bool
+NetWasm.UI.Contrib.VirtualGrid<T>.FeedKeys.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.BeforeFeed.get -> NetWasm.UI.Element?
+NetWasm.UI.Contrib.VirtualGrid<T>.BeforeFeed.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.AfterFeed.get -> NetWasm.UI.Element?
+NetWasm.UI.Contrib.VirtualGrid<T>.AfterFeed.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.FeedKeys.get -> bool
+NetWasm.UI.Contrib.VirtualList<T>.FeedKeys.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.BeforeFeed.get -> NetWasm.UI.Element?
+NetWasm.UI.Contrib.VirtualList<T>.BeforeFeed.set -> void
+NetWasm.UI.Contrib.VirtualList<T>.AfterFeed.get -> NetWasm.UI.Element?
+NetWasm.UI.Contrib.VirtualList<T>.AfterFeed.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.FeedKeys.get -> bool
+NetWasm.UI.Contrib.VirtualMasonry<T>.FeedKeys.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.BeforeFeed.get -> NetWasm.UI.Element?
+NetWasm.UI.Contrib.VirtualMasonry<T>.BeforeFeed.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.AfterFeed.get -> NetWasm.UI.Element?
+NetWasm.UI.Contrib.VirtualMasonry<T>.AfterFeed.set -> void

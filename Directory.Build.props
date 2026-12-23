@@ -1,0 +1,25 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- The NwUi, NwUi.Browser, NwUi.Testing and NwUi.Server versions this package is built and tested against.
+         The package needs NetWasm.UI 0.23.0, the first release with resize observations that carry the rect,
+         ListenerFlags.ScrollPosition, Scheduler.AfterFlush and Element.ScrollTo/ScrollBy. Until it is released, the
+         version is a local build (tools/framework-packages.mjs makes it in artifacts/framework); after that, set 0.23.0
+         and delete FrameworkFeed below. -->
+    <NwUiVersion>0.23.0-local.g5d3d42f0.g220230ad</NwUiVersion>
+    <FrameworkFeed>$(MSBuildThisFileDirectory)artifacts/framework</FrameworkFeed>
+    <RestoreAdditionalProjectSources Condition="Exists('$(FrameworkFeed)')">$(RestoreAdditionalProjectSources);$(FrameworkFeed)</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Authors>NetWasm.UI.Contrib.Virtual contributors</Authors>
+    <Copyright>Copyright (c) 2026 NetWasm.UI.Contrib.Virtual contributors. Licensed under the MIT License.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
-using NwUi.Contrib.Virtual;
+using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
 namespace VirtualFeed;

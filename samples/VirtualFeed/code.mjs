@@ -53,7 +53,7 @@ async function source(name) {
   }
 
   if (!cache.has(name)) {
-    cache.set(name, fetch(`/code/${name}.cs.txt`).then(r => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`)))));
+    cache.set(name, fetch(`code/${name}.cs.txt`).then(r => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`)))));
   }
   return cache.get(name);
 }
