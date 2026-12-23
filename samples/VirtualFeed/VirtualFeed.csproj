@@ -1,0 +1,26 @@
+<Project Sdk="NetWasm.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <NetWasmGarbageCollector>NetWasm</NetWasmGarbageCollector>
+    <NetWasmTypeNames>false</NetWasmTypeNames>
+    <RootNamespace>VirtualFeed</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NetWasm.UI\NetWasm.UI.csproj" />
+    <ProjectReference Include="..\..\src\NetWasm.UI.Browser\NetWasm.UI.Browser.csproj" />
+    <ProjectReference Include="..\..\src\NwUi.Contrib.Virtual\NwUi.Contrib.Virtual.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <NetWasmJavaScriptModule Include="..\..\src\NetWasm.UI.Browser\dom.mjs" Module="nwui.dom" />
+    <NetWasmJavaScriptModule Include="..\..\src\NetWasm.UI.Browser\resize.mjs" Module="nwui.resize" />
+    <NetWasmJavaScriptModule Include="..\..\src\NetWasm.UI.Browser\scroll.mjs" Module="nwui.scroll" />
+    <NetWasmJavaScriptModule Include="..\..\src\NetWasm.UI.Browser\scrollto.mjs" Module="nwui.scrollto" />
+    <Content Include="index.html;app.mjs;timing.mjs;code.mjs" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The demos' own source, served as text for the code panel (code.mjs): what it shows is what was built. -->
+    <Content Include="*Page.cs;DemoApp.cs" Link="code\%(Filename).cs.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="..\..\src\NetWasm.UI\build\NetWasm.UI.targets" />
+  <Import Project="..\..\src\NetWasm.UI.Browser\build\NetWasm.UI.Preload.targets" />
+</Project>

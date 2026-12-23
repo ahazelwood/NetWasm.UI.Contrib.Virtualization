@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NetWasm.UI – Virtual feed</title>
+  <style>
+    /* A page layout around the demos: a fixed bar on top (the demo picker), the content, a footer. */
+    :root {
+      --bar: 2.9rem;
+      --ink: #1d2233; --muted: #5d6478; --line: #dfe2ec; --soft: #f5f6fa; --accent: #3651d4; --accent-soft: #e8ecff;
+      --danger: #b4233a; --radius: .45rem;
+    }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: var(--ink); background: #fbfbfd; }
+    .layout { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); z-index: 20; display: flex; align-items: center; gap: .75rem;
+      padding: 0 1rem; background: #fff; border-bottom: 1px solid #dde; box-shadow: 0 1px 4px rgba(0, 0, 0, .06); overflow-x: auto; }
+    .topbar strong { white-space: nowrap; }
+    main { flex: 1; width: 100%; max-width: 64rem; margin: 0 auto; padding: calc(var(--bar) + .75rem) 1rem 1rem; box-sizing: border-box; }
+    .site-footer { border-top: 1px solid #dde; background: #f7f8fb; color: #666; font-size: .85rem; padding: 1rem; text-align: center; }
+    /* Controls: a card of labelled rows; buttons that belong together sit in one segmented group. The base button rule
+       is wrapped in :where() so it adds no specificity and the variants (.primary, .danger, .quiet) win over it. */
+    .controls { background: #fff; border: 1px solid var(--line); border-radius: .6rem; padding: .35rem .75rem;
+      margin-bottom: .75rem; box-shadow: 0 1px 2px rgba(20, 30, 60, .04); }
+    .bar { display: flex; flex-wrap: wrap; gap: .45rem .6rem; align-items: center; padding: .4rem 0; font-size: .85rem; }
+    .bar + .bar { border-top: 1px solid #eef0f5; }
+    .bar-title { flex: 0 0 4.6rem; font-size: .7rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .field { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); }
+    .check { display: inline-flex; align-items: center; gap: .35rem; color: var(--ink); cursor: pointer; }
+    .check input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
+    button, select, input:not([type=checkbox]) { font: inherit; font-size: .85rem; color: var(--ink); }
+    main button:where(:not(.tab, .toggle, .latest)) { background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+      padding: .32rem .7rem; cursor: pointer; line-height: 1.2; transition: background .12s, border-color .12s, box-shadow .12s; }
+    main button:where(:not(.tab, .toggle, .latest)):hover { background: var(--soft); border-color: #c9cede; }
+    main button:where(:not(.tab, .toggle, .latest)):active { background: #eceef5; }
+    main button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    main button.primary:hover { background: #2c45bd; border-color: #2c45bd; }
+    main button.danger { color: var(--danger); }
+    main button.danger:hover { background: #fff1f3; border-color: #f0c3cb; }
+    main button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+    main button.quiet:hover { color: var(--ink); }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    select, input:not([type=checkbox]) { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .3rem .45rem; }
+    select:hover, input:not([type=checkbox]):hover { border-color: #c9cede; }
+    .seg { display: inline-flex; }
+    main .seg > button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+    main .seg > button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    main .seg > button:hover { position: relative; z-index: 1; }
+    #hud, .bar output { display: block; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8rem; padding: .35rem 0 .15rem;
+      border-top: 1px solid #eef0f5; }
+    .bar output { display: inline; border: 0; padding: 0; }
+    .feed { box-sizing: border-box; height: 100%; border: 1px solid #ccd; border-radius: .5rem; background: #f4f5f9; }
+    /* Spacing inside the row (padding), not margins: rows are measured by their border box. */
+    .feed article { padding: .4rem .6rem; }
+    .feed article:focus { outline: 2px solid #6a8cff; outline-offset: -2px; }
+    .card { background: #fff; border: 1px solid #dde; border-radius: .5rem; padding: .75rem; }
+    .card h3 { margin: 0 0 .3rem; font-size: 1rem; }
+    .card p { margin: .3rem 0; line-height: 1.45; }
+    .card .meta { color: #777; font-size: .8rem; }
+    .card img { display: block; width: 100%; border-radius: .35rem; margin-top: .4rem; }
+    .card .loading { height: 0; }
+    input.num { width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .card .toggle { font-size: .8rem; }
+    .empty { color: #777; padding: 1rem; }
+    /* "Shift layout": a banner opens above the list and the list moves right, so it changes place without a resize. */
+    .shift { height: 0; transition: height .2s; background: #fff3c4; }
+    .shift.on { height: 4rem; }
+    .row { transition: margin-left .2s; }
+    .row.shifted { margin-left: 6rem; }
+    .tabs { display: flex; gap: .25rem; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .tab { white-space: nowrap; border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: .32rem .8rem;
+      cursor: pointer; font-size: .85rem; transition: background .12s, color .12s; }
+    .tab:hover { background: var(--soft); color: var(--ink); }
+    .tab.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .about { color: var(--muted); font-size: .9rem; line-height: 1.5; margin: .35rem 0 .75rem; }
+    .controls.sticky { position: sticky; top: calc(var(--bar) + .25rem); z-index: 2; box-shadow: 0 4px 14px rgba(20, 30, 60, .08); }
+    .feed-header, .feed-footer { padding: .6rem .8rem; color: #555; font-size: .9rem; }
+    .after-list { color: #777; padding: 2rem 0 40vh; }
+    .person { padding: .4rem .7rem; border-bottom: 1px solid #e4e6ef; background: #fff; }
+    .person p { margin: .2rem 0 0; color: #555; font-size: .85rem; }
+    .person .city { color: #777; font-size: .85rem; }
+    .person.placeholder { color: #aab; background: repeating-linear-gradient(90deg, #f4f5f9, #f4f5f9 1rem, #eceef5 1rem, #eceef5 2rem); }
+    .table-list { box-sizing: border-box; height: 100%; border: 1px solid #ccd; border-radius: .5rem; background: #fff; }
+    .table-list table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .table-list th { position: sticky; top: 0; background: #eef0f8; text-align: left; padding: .35rem .5rem; z-index: 1; }
+    .table-list td { padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+    .table-list td:last-child { max-width: 18rem; }
+    .chat article { padding: .25rem .6rem; display: flex; flex-direction: column; }
+    .bubble { max-width: 70%; background: #fff; border: 1px solid #dde; border-radius: .8rem; padding: .4rem .7rem; }
+    .bubble.mine { align-self: flex-end; background: #dfe7ff; border-color: #c5d3ff; }
+    .bubble small { color: #777; }
+    .bubble p { margin: .15rem 0; }
+    .bubble .picture { border-radius: .5rem; background: linear-gradient(135deg, #ffd6a5, #caffbf); margin-top: .3rem; }
+    .compose { display: flex; gap: .5rem; margin-top: .5rem; }
+    .compose input { flex: 1; padding: .4rem; }
+    .latest { background: #2f4fd8; color: #fff; border: 0; border-radius: .4rem; padding: .3rem .7rem; }
+    /* Fast-scroll placeholders (ScrollSeekPlaceholder): grey bars at the card's known size. */
+    .seek { height: 100%; box-sizing: border-box; background: #fff; border: 1px solid #e4e6ef; border-radius: .5rem; padding: .75rem; }
+    .seek-line { display: block; height: .8rem; margin: .3rem 0; background: #eceef5; border-radius: .3rem; }
+    .seek-line.short { width: 40%; }
+    .grid-list article, .masonry-list article { padding: 0; }
+    .tile { background: #fff; border: 1px solid #dde; border-radius: .5rem; overflow: hidden; }
+    .tile .swatch { height: 120px; }
+    .tile .caption, .pin .caption { padding: .4rem .5rem; font-size: .8rem; color: #555; }
+    .masonry-list { position: relative; }
+    .pin { background: #fff; border: 1px solid #dde; border-radius: .5rem; overflow: hidden; }
+    .pin .swatch.loading { background: #eceef5; }
+    .carousel-list { padding: .5rem 0; }
+    .carousel-list article { padding: 0; height: 100%; box-sizing: border-box; }
+    .slide { height: 100%; box-sizing: border-box; border-radius: .6rem; padding: .8rem 1rem; white-space: nowrap; }
+    .slide p { margin: .4rem 0 0; }
+    .contacts-list article { padding: 0; }
+    .letter { background: #2f4fd8; color: #fff; font-weight: 600; padding: .35rem .8rem; }
+    .contact { background: #fff; padding: .7rem .8rem; border-bottom: 1px solid #eee; }
+    .letters { gap: .15rem; }
+    .letter-jump { min-width: 1.7rem; padding: .1rem .2rem; }
+    /* The code panel (code.mjs): the demo's source beside it. */
+    .code-toggle { flex: none; margin-left: auto; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: .28rem .85rem;
+      font-size: .85rem; cursor: pointer; color: var(--ink); }
+    .code-toggle[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+    #code-panel { position: fixed; top: var(--bar); right: 0; bottom: 0; width: min(46rem, 100vw); z-index: 35; display: flex;
+      flex-direction: column; background: #12162a; color: #dfe4ff; box-shadow: -8px 0 24px rgba(10, 15, 40, .25); }
+    #code-panel[hidden] { display: none; }
+    .code-head { display: flex; align-items: center; gap: .6rem; padding: .5rem .75rem; border-bottom: 1px solid #262c4a; }
+    .code-head strong { font-size: .9rem; }
+    .code-files { display: flex; gap: .25rem; flex: 1; }
+    .code-files button, .code-close, .code-uses button { font: inherit; font-size: .8rem; color: #c8cff5; background: transparent;
+      border: 1px solid #2c3356; border-radius: 999px; padding: .15rem .6rem; cursor: pointer; }
+    .code-files button[aria-pressed="true"] { background: #2c3a80; color: #fff; border-color: #2c3a80; }
+    .code-uses { list-style: none; margin: 0; padding: .45rem .75rem; display: flex; flex-wrap: wrap; gap: .3rem;
+      border-bottom: 1px solid #262c4a; }
+    .code-uses button { color: #ffe08a; border-color: #5a4a1a; }
+    .code-text { margin: 0; flex: 1; overflow: auto; padding: .5rem 0 3rem; font: 12px/1.55 ui-monospace, Consolas, monospace; tab-size: 4; }
+    .code-line { display: block; padding-right: 1rem; white-space: pre; }
+    .code-line.mark { background: rgba(255, 214, 102, .09); box-shadow: inset 3px 0 #e0b54a; }
+    .code-line .ln { display: inline-block; width: 3.2rem; padding-right: .9rem; text-align: right; color: #565e86; user-select: none; }
+    .tok-k { color: #c792ea; } .tok-t { color: #82aaff; } .tok-s { color: #c3e88d; } .tok-n { color: #f78c6c; } .tok-c { color: #6b7399; font-style: italic; }
+    /* The timing panel (timing.mjs). */
+    #timing { position: fixed; left: 50%; bottom: .5rem; transform: translateX(-50%); z-index: 30; display: flex; align-items: flex-start;
+      gap: .5rem; max-width: calc(100vw - 1rem); background: rgba(20, 24, 40, .9); color: #e8ebff; font: 10.5px/1.4 ui-monospace, Consolas, monospace;
+      padding: .3rem .5rem; border-radius: .45rem; }
+    #timing .timing-text { white-space: pre; overflow-x: auto; }
+    #timing b { color: #9fb2ff; font-weight: 600; }
+    #timing .timing-toggle { font: inherit; color: #e8ebff; background: rgba(255, 255, 255, .12); border: 0; border-radius: .3rem; padding: .1rem .45rem; cursor: pointer; }
+    #timing.hidden { padding: .2rem; }
+    #timing.hidden .timing-text { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/timing.mjs"></script>
+  <script type="module" src="/code.mjs"></script>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>

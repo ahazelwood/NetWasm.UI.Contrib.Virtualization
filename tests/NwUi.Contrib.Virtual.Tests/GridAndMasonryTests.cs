@@ -1,0 +1,589 @@
+using NetWasm.UI;
+using NetWasm.UI.Dom;
+using NetWasm.UI.Reactive;
+using NwUi.Contrib.Virtual;
+using static NetWasm.UI.Html;
+
+namespace NwUi.Contrib.Virtual.Tests;
+
+/// <summary>VirtualGrid (lines of a VirtualList) and VirtualMasonry (items in the shortest lane).</summary>
+public class GridAndMasonryTests
+{
+    public sealed record Item(int Id);
+
+    private static List<Item> Items(int count, int firstId = 0) => Enumerable.Range(firstId, count).Select(i => new Item(i)).ToList();
+
+    private static VirtualGrid<Item> Grid(Func<IReadOnlyList<Item>> items, Action<VirtualGrid<Item>>? configure = null)
+    {
+        var grid = new VirtualGrid<Item>
+        {
+            Items = items,
+            Key = i => i.Id,
+            Columns = 4,
+            EstimatedLineSize = 100,
+            Overscan = 0,
+            InitialViewport = 500,
+            Cell = new Slot<Item>(i => Span("cell " + i.Id)),
+        };
+        configure?.Invoke(grid);
+        return grid;
+    }
+
+    private static TestElement Scroller(TestRenderer r) => r.Find("[data-virtual-list]");
+
+    // ---- Grid
+
+    [Fact]
+    public void A_grid_renders_lines_of_cells_each_an_article_of_the_feed()
+    {
+        var items = Items(100);
+        var grid = Grid(() => items);
+        using var r = TestRenderer.Render(grid);
+
+        var line = r.FindAll("[data-virtual-list] [role=presentation]")[0];
+        Assert.Null(line.GetAttribute("tabindex"));
+        Assert.Null(line.GetAttribute("aria-posinset"));
+        Assert.Contains("grid-template-columns:repeat(4,minmax(0,1fr))", r.Find("[role=presentation] div").GetAttribute("style"));
+
+        var cell = r.Find("article[data-index=\"5\"]");
+        Assert.Equal("cell 5", cell.Text);
+        Assert.Equal("6", cell.GetAttribute("aria-posinset"));
+        Assert.Equal("100", cell.GetAttribute("aria-setsize"));
+        Assert.Equal("0", cell.GetAttribute("tabindex"));
+
+        Assert.Equal(4, grid.ColumnCount);
+        Assert.Equal(0, grid.Window.First);
+        Assert.Equal(25, grid.Lines!.Count);
+    }
+
+    [Fact]
+    public void A_jump_goes_to_the_line_of_the_item()
+    {
+        var items = Items(100);
+        var grid = Grid(() => items);
+        using var r = TestRenderer.Render(grid);
+        r.SetRect(Scroller(r), new Rect(0, 0, 800, 500));
+
+        grid.ScrollToIndex(37);
+
+        Assert.Equal(900, Scroller(r).ScrollTop);
+        Assert.Equal(36, grid.Window.First);
+    }
+
+    [Fact]
+    public void Columns_follow_the_width_and_the_item_at_the_top_stays_there()
+    {
+        var items = Items(1000);
+        var grid = Grid(() => items, g =>
+        {
+            g.Columns = 0;
+            g.MinColumnWidth = 200;
+        });
+        using var r = TestRenderer.Render(grid);
+        var holder = r.Find("[data-virtual-grid]");
+
+        // Found in the demo: without a height the holder let the scroller grow to all its lines.
+        Assert.Equal("height:100%", holder.GetAttribute("style"));
+        r.SetRect(holder, new Rect(0, 0, 800, 500));
+        Assert.Equal(4, grid.ColumnCount);
+        r.SetRect(Scroller(r), new Rect(0, 0, 800, 500));
+        r.Scroll(Scroller(r), 1000);
+
+        // Line 10 of 4 starts with item 40; at 2 columns item 40 heads line 20.
+        r.SetRect(holder, new Rect(0, 0, 450, 500));
+
+        Assert.Equal(2, grid.ColumnCount);
+        Assert.Equal(2000, Scroller(r).ScrollTop);
+        Assert.Contains("repeat(2,", r.Find("[role=presentation] div").GetAttribute("style"));
+
+        // The same width again changes nothing.
+        r.SetRect(holder, new Rect(0, 1, 450, 500));
+        Assert.Equal(2, grid.ColumnCount);
+    }
+
+    [Fact]
+    public void Lines_whose_items_stay_keep_their_rows_and_the_last_line_fills_up()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(10));
+        var grid = Grid(() => items.Value);
+        using var r = TestRenderer.Render(grid);
+        var first = r.FindAll("[role=presentation]")[0];
+        Assert.Equal(2, r.FindAll("[role=presentation]")[2].FindAll("article").Count);
+
+        items.Value = Items(12);
+
+        Assert.Equal(first, r.FindAll("[role=presentation]")[0]);
+        Assert.Equal(4, r.FindAll("[role=presentation]")[2].FindAll("article").Count);
+        Assert.Equal("12", r.Find("article[data-index=\"0\"]").GetAttribute("aria-setsize"));
+    }
+
+    [Fact]
+    public void Gap_spaces_columns_and_lines()
+    {
+        var items = Items(20);
+        using var r = TestRenderer.Render(Grid(() => items, g => g.Gap = 10));
+
+        Assert.Contains("column-gap:10px", r.Find("[role=presentation] div").GetAttribute("style"));
+        Assert.Contains("margin-top:10px", r.FindAll("[role=presentation]")[1].GetAttribute("style"));
+    }
+
+    [Fact]
+    public void The_anchor_mode_reaches_the_lines_and_an_infinite_grid_has_no_known_size()
+    {
+        var items = Items(20);
+        var grid = Grid(() => items, g =>
+        {
+            g.OnNearEnd = _ => Task.CompletedTask;
+            g.Cell = null;
+        });
+        using var r = TestRenderer.Render(grid);
+
+        grid.AnchorMode = VirtualAnchorMode.End;
+
+        Assert.Equal(VirtualAnchorMode.End, grid.Lines!.AnchorMode);
+        Assert.Equal(VirtualAnchorMode.End, grid.AnchorMode);
+        Assert.Equal("-1", r.Find("article").GetAttribute("aria-setsize"));
+        Assert.Equal("Item { Id = 0 }", r.Find("article").Text);
+    }
+
+    [Fact]
+    public void A_grid_needs_items_and_a_render_before_a_jump()
+    {
+        Assert.Throws<InvalidOperationException>(() => Grid(() => Items(1)).ScrollToIndex(0));
+        Assert.Throws<InvalidOperationException>(() => TestRenderer.Render(new VirtualGrid<Item>()));
+        Assert.True(Grid(() => Items(1)).Window.IsEmpty);
+    }
+
+    // ---- Masonry
+
+    private static VirtualMasonry<Item> Masonry(Func<IReadOnlyList<Item>> items, Action<VirtualMasonry<Item>>? configure = null)
+    {
+        var masonry = new VirtualMasonry<Item>
+        {
+            Items = items,
+            Key = i => i.Id,
+            Lanes = 3,
+            InitialWidth = 600,
+            InitialViewport = 500,
+            DefaultSize = 100,
+            Overscan = 0,
+            Item = new Slot<Item>(i => Span("tile " + i.Id)),
+        };
+        configure?.Invoke(masonry);
+        return masonry;
+    }
+
+    private static TestElement Board(TestRenderer r) => r.Find("[data-virtual-masonry]");
+
+    private static TestElement Tile(TestRenderer r, int index) => r.Find($"article[data-index=\"{index}\"]");
+
+    [Fact]
+    public void Items_go_to_the_shortest_lane_and_only_those_in_view_render()
+    {
+        var items = Items(30);
+        var masonry = Masonry(() => items);
+        using var r = TestRenderer.Render(masonry);
+
+        Assert.Equal((0, 0.0), masonry.PlaceOf(0));
+        Assert.Equal((1, 0.0), masonry.PlaceOf(1));
+        Assert.Equal((2, 0.0), masonry.PlaceOf(2));
+        Assert.Equal((0, 100.0), masonry.PlaceOf(3));
+        Assert.Equal(1000, masonry.ContentHeight);
+        Assert.Equal(Enumerable.Range(0, 18), masonry.Rendered);
+        Assert.Equal("position:relative;height:1000px", r.Find("[data-masonry-content]").GetAttribute("style"));
+
+        var tile = Tile(r, 4);
+        Assert.Equal("position:absolute;box-sizing:border-box;inset-inline-start:200px;top:100px;width:200px", tile.GetAttribute("style"));
+        Assert.Equal("1", tile.GetAttribute("data-lane"));
+        Assert.Equal("5", tile.GetAttribute("aria-posinset"));
+        Assert.Equal("30", tile.GetAttribute("aria-setsize"));
+        Assert.Equal("feed", Board(r).GetAttribute("role"));
+        Assert.Equal(3, masonry.LaneCount);
+        Assert.Equal(30, masonry.Count);
+    }
+
+    [Fact]
+    public void Estimated_sizes_decide_the_lanes_and_measured_ones_move_what_is_below_in_the_lane()
+    {
+        var items = Items(30);
+        var masonry = Masonry(() => items, m => m.EstimatedSize = i => i.Id == 0 ? 300 : 100);
+        using var r = TestRenderer.Render(masonry);
+
+        // Lane 0 is 300px tall after item 0: item 3 goes to lane 1, the first of the shortest.
+        Assert.Equal((1, 100.0), masonry.PlaceOf(3));
+
+        r.SetRect(Tile(r, 1), new Rect(200, 0, 200, 250));
+
+        Assert.Equal((1, 250.0), masonry.PlaceOf(3));
+    }
+
+    [Fact]
+    public void An_item_above_the_view_that_grows_moves_the_view_with_it()
+    {
+        var items = Items(60);
+        var masonry = Masonry(() => items);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 300);
+
+        // Item 6 (lane 0, 200 to 300) grows by 80: item 9, at the top of the view, moves down 80.
+        r.SetRect(Tile(r, 6), new Rect(0, -100, 200, 180));
+
+        Assert.Equal(380, Board(r).ScrollTop);
+        Assert.Equal((0, 380.0), masonry.PlaceOf(9));
+    }
+
+    [Fact]
+    public void Items_added_before_the_view_keep_what_is_on_screen_still()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(60, firstId: 100));
+        var masonry = Masonry(() => items.Value);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 300);
+
+        items.Value = [.. Items(3), .. items.Value];
+
+        Assert.Equal(400, Board(r).ScrollTop);
+        Assert.Equal((0, 400.0), masonry.PlaceOf(12));
+    }
+
+    [Fact]
+    public void At_the_top_what_is_on_screen_stays_unless_the_view_is_held_at_the_top()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(60, firstId: 100));
+        var masonry = Masonry(() => items.Value);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+
+        items.Value = [.. Items(3), .. items.Value];
+        Assert.Equal(100, Board(r).ScrollTop);
+
+        r.Scroll(Board(r), 0);
+        masonry.AnchorMode = VirtualAnchorMode.Start;
+        items.Value = [.. Items(3, firstId: 50), .. items.Value];
+        Assert.Equal(0, Board(r).ScrollTop);
+    }
+
+    [Fact]
+    public void A_view_held_at_the_bottom_follows_appended_items()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(30));
+        var masonry = Masonry(() => items.Value, m => m.AnchorMode = VirtualAnchorMode.End);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 500);
+
+        items.Value = [.. items.Value, .. Items(3, firstId: 30)];
+
+        Assert.Equal(1100, masonry.ContentHeight);
+        Assert.Equal(600, Board(r).ScrollTop);
+    }
+
+    [Fact]
+    public void Lanes_follow_the_width_and_sizes_measured_at_another_width_are_estimates_again()
+    {
+        var items = Items(40);
+        var masonry = Masonry(() => items, m =>
+        {
+            m.Lanes = 0;
+            m.MinLaneWidth = 240;
+            m.InitialWidth = 1000;
+        });
+        using var r = TestRenderer.Render(masonry);
+        Assert.Equal(4, masonry.LaneCount);
+        r.SetRect(Tile(r, 0), new Rect(0, 0, 250, 300));
+        Assert.Equal((0, 300.0), masonry.PlaceOf(4));
+
+        // Two lanes of 300px: the 250px measurement is an estimate again, so item 2 goes under item 0.
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+
+        Assert.Equal(2, masonry.LaneCount);
+        Assert.Equal((0, 100.0), masonry.PlaceOf(2));
+    }
+
+    [Fact]
+    public void Gap_spaces_lanes_and_items()
+    {
+        var items = Items(30);
+        var masonry = Masonry(() => items, m =>
+        {
+            m.Gap = 10;
+            m.InitialWidth = 620;
+        });
+        using var r = TestRenderer.Render(masonry);
+
+        Assert.Equal((0, 110.0), masonry.PlaceOf(3));
+        Assert.Equal(1090, masonry.ContentHeight);
+        Assert.StartsWith("position:absolute;box-sizing:border-box;inset-inline-start:210px;", Tile(r, 1).GetAttribute("style"));
+    }
+
+    [Fact]
+    public void A_jump_goes_to_the_item_and_is_held_as_sizes_settle()
+    {
+        var items = Items(300);
+        var masonry = Masonry(() => items);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+
+        masonry.ScrollToIndex(150);
+        Assert.Equal(5000, Board(r).ScrollTop);
+
+        // A tile above it in its lane settles 50px taller: the jump follows.
+        r.SetRect(Tile(r, 147), new Rect(0, -100, 200, 150));
+        Assert.Equal(5050, Board(r).ScrollTop);
+
+        // The user's hand ends the hold.
+        r.Dispatch(Board(r), new DomEvent("wheel"));
+        r.SetRect(Tile(r, 150), new Rect(0, 0, 200, 300));
+        Assert.Equal(5050, Board(r).ScrollTop);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => masonry.ScrollToIndex(300));
+        Assert.Throws<ArgumentOutOfRangeException>(() => masonry.PlaceOf(-1));
+    }
+
+    [Fact]
+    public void A_focused_tile_stays_while_scrolled_away_until_focus_leaves()
+    {
+        var items = Items(300);
+        var masonry = Masonry(() => items);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        var tile = Tile(r, 1);
+        r.Focus(tile);
+
+        r.Scroll(Board(r), 5000);
+        Assert.True(tile.IsConnected);
+        Assert.Contains(1, masonry.Rendered);
+
+        r.Dispatch(tile, new DomEvent("focusout"));
+        Assert.False(tile.IsConnected);
+    }
+
+    [Fact]
+    public void Near_the_end_more_is_loaded_until_there_is_no_more()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(30));
+        var loads = 0;
+        var masonry = Masonry(() => items.Value, m =>
+        {
+            m.OnNearEnd = _ =>
+            {
+                loads++;
+                items.Value = [.. items.Value, .. Items(30, firstId: items.Value.Count)];
+                return Task.CompletedTask;
+            };
+            m.HasMore = () => items.Value.Count < 90;
+        });
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+
+        for (var i = 0; i < 10; i++)
+        {
+            r.Scroll(Board(r), masonry.ContentHeight - 500);
+        }
+
+        Assert.Equal(90, masonry.Count);
+        Assert.Equal(2, loads);
+        Assert.Equal("90", Tile(r, 89).GetAttribute("aria-setsize"));
+    }
+
+    [Fact]
+    public void A_load_that_fails_shows_a_retry_row()
+    {
+        var items = Items(3);
+        var masonry = Masonry(() => items, m =>
+        {
+            m.OnNearEnd = _ => Task.FromException(new InvalidOperationException("offline"));
+            m.MaxAttempts = 1;
+        });
+        using var r = TestRenderer.Render(masonry);
+
+        Assert.Equal(LoadState.Failed, masonry.NearEndLoader!.State);
+        Assert.Contains("Couldn't load more", r.Find("[data-load-error]").Text);
+    }
+
+    [Fact]
+    public void Masonry_needs_items_and_a_null_item_needs_a_key()
+    {
+        Assert.Throws<InvalidOperationException>(() => TestRenderer.Render(new VirtualMasonry<Item>()));
+        Assert.ThrowsAny<Exception>(() => TestRenderer.Render(new VirtualMasonry<Item?> { Items = () => [null] }));
+    }
+
+    [Fact]
+    public void Masonry_forgets_items_that_left_once_they_far_outnumber_the_list()
+    {
+        // Sizes and lanes of items that went are kept in case they come back, but not without bound: a list that
+        // shrank a lot keeps only what is still in it, and places it as before.
+        var items = new Signal<IReadOnlyList<Item>>(Items(200));
+        var masonry = Masonry(() => items.Value);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.SetRect(Tile(r, 0), new Rect(0, 0, 200, 300));
+
+        items.Value = Items(5);
+
+        Assert.Equal(5, masonry.Count);
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, masonry.Rendered);
+    }
+
+    [Fact]
+    public void Masonry_focus_on_a_tile_that_left_the_list_lets_it_go()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(30));
+        var masonry = Masonry(() => items.Value);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Focus(Tile(r, 1));
+
+        items.Value = [.. items.Value.Where(i => i.Id != 1)];
+        r.Scroll(Board(r), 400);
+
+        Assert.DoesNotContain(masonry.Rendered, i => items.Value[i].Id == 1);
+    }
+
+    [Fact]
+    public void Grid_lines_compare_by_their_place_and_items()
+    {
+        // Lines of two grids over the same items are equal; a line with other items or at another place is not.
+        var items = Items(10);
+        IReadOnlyList<VirtualGrid<Item>.GridLine> LinesOf(IReadOnlyList<Item> list, int columns)
+        {
+            var grid = Grid(() => list, g => g.Columns = columns);
+            using var r = TestRenderer.Render(grid);
+            return grid.Lines!.Items!();
+        }
+
+        var a = LinesOf(items, 4);
+        var b = LinesOf(items, 4);
+        var other = LinesOf(Items(10, firstId: 1), 4);
+        Assert.Equal(a[0], b[0]);
+        Assert.Equal(a[0].GetHashCode(), b[0].GetHashCode());
+        Assert.NotEqual(a[0], a[1]);
+        Assert.NotEqual(a[2], LinesOf(items, 3)[2]);
+        Assert.NotEqual(a[0], other[0]);
+        Assert.False(a[0].Equals(null));
+        Assert.False(a[0].Equals((object)"line"));
+    }
+
+    [Fact]
+    public void Masonry_holds_a_measured_item_while_new_ones_above_it_are_measured()
+    {
+        // Found in the demo: prepended at the top, a just-added tile across the view's top was held instead of the
+        // measured tile being read, so when the new tiles above the reader were measured the reader moved down.
+        var items = new Signal<IReadOnlyList<Item>>(Items(30));
+        var masonry = Masonry(() => items.Value, m =>
+        {
+            m.Overscan = 300;
+            m.EstimatedSize = i => i.Id == 1001 ? 300 : 100;
+        });
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.SetRect(Tile(r, 0), new Rect(0, 0, 200, 100));
+
+        // New tiles by lane: 1000 and 1003 above item 0 in lane 0, 1001 (300px) across the top in lane 1.
+        items.Value = [.. Items(4, firstId: 1000), .. items.Value];
+        const double laneWidth = 200, newAbove = 100 + 100;
+        Assert.Equal(newAbove, Board(r).ScrollTop);
+
+        // Tile 1000 turns out 200px tall: item 0, which is being read, is 100px further down, and so is the view.
+        r.SetRect(Tile(r, 0), new Rect(0, 0, laneWidth, 200));
+        Assert.Equal(newAbove + 100, Board(r).ScrollTop);
+    }
+
+    [Fact]
+    public void A_grid_without_a_key_keys_items_by_themselves_and_refuses_a_null_one()
+    {
+        IReadOnlyList<Item?> items = [new Item(1), new Item(2), new Item(3)];
+        var grid = new VirtualGrid<Item?>
+        {
+            Items = () => items,
+            Columns = 2,
+            HasMore = () => false,
+            Cell = new Slot<Item?>(i => Span("cell " + i!.Id)),
+        };
+        using (var r = TestRenderer.Render(grid))
+        {
+            Assert.Equal("3", r.Find("article[data-index=\"0\"]").GetAttribute("aria-setsize"));
+        }
+
+        // A line is keyed by its first item, so the null one starts a line.
+        items = [new Item(1), new Item(2), null];
+        var refused = new VirtualGrid<Item?>
+        {
+            Items = () => items,
+            Columns = 2,
+            Cell = new Slot<Item?>(i => Span("cell")),
+        };
+        Assert.ThrowsAny<Exception>(() => TestRenderer.Render(refused).Dispose());
+    }
+
+    [Fact]
+    public void A_grid_in_the_page_has_no_box_of_its_own_to_fill()
+    {
+        var items = Items(100);
+        var grid = Grid(() => items, g => g.ScrollsWithPage = true);
+        using var r = TestRenderer.Render(grid);
+
+        Assert.Null(r.Find("[data-virtual-grid]").GetAttribute("style"));
+    }
+
+    [Fact]
+    public void Masonry_keeps_the_item_read_still_while_all_the_new_items_are_measured()
+    {
+        // Found in the demo: once the new tiles were measured, a later layout held whichever measured tile came first,
+        // which could be a new one, and the tile being read moved. A list change holds its item until the user's input.
+        var items = new Signal<IReadOnlyList<Item>>(Items(30));
+        var masonry = Masonry(() => items.Value, m =>
+        {
+            m.Overscan = 300;
+            m.EstimatedSize = i => i.Id == 1001 ? 300 : 100;
+        });
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.SetRect(Tile(r, 0), new Rect(0, 0, 200, 100));
+
+        // New tiles by lane: 1000 above item 0 in lane 0; 1001 (300px, across the view's top) in lane 1; 1002 in lane 2.
+        items.Value = [.. Items(3, firstId: 1000), .. items.Value];
+        const double laneWidth = 200;
+        Assert.Equal(100, Board(r).ScrollTop);
+
+        // All three new tiles measured in one update: 1000 250px, the others 50px. Item 0 is now at 250, and the view
+        // with it; 1001, measured now and across the view's top, isn't what the user was reading.
+        Scheduler.Batch(() =>
+        {
+            r.SetRect(Tile(r, 0), new Rect(0, 0, laneWidth, 250));
+            r.SetRect(Tile(r, 1), new Rect(0, 0, laneWidth, 50));
+            r.SetRect(Tile(r, 2), new Rect(0, 0, laneWidth, 50));
+        });
+        Assert.Equal(250, Board(r).ScrollTop);
+
+        // The user's input ends the hold.
+        r.Dispatch(Board(r), new DomEvent("wheel"));
+        r.Scroll(Board(r), 400);
+        Assert.Equal(400, Board(r).ScrollTop);
+    }
+
+    [Fact]
+    public void Masonry_keeps_a_jumped_to_item_at_the_top_through_appends_and_prepends()
+    {
+        // Reported from the demo: jump to an item, append, prepend, and the view had moved off it. Lanes of uneven
+        // heights put other items, earlier in order, across the view's top; holding one of those moved the target by
+        // the difference between their lanes' growth.
+        var items = new Signal<IReadOnlyList<Item>>(Items(300));
+        var masonry = Masonry(() => items.Value, m => m.EstimatedSize = i => 100 + (i.Id % 4 * 37));
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        var target = masonry.PlaceOf(150);
+
+        masonry.ScrollToIndex(150);
+        Assert.Equal(target.Top, Board(r).ScrollTop);
+
+        items.Value = [.. items.Value, .. Items(7, firstId: 1000)];
+        Assert.Equal(masonry.PlaceOf(150).Top, Board(r).ScrollTop);
+
+        // Four new items over three lanes: one lane grows twice as much as the others.
+        items.Value = [.. Items(4, firstId: 2000), .. items.Value];
+        Assert.Equal(masonry.PlaceOf(154).Top, Board(r).ScrollTop);
+    }
+}
