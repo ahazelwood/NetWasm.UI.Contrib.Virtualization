@@ -17,7 +17,8 @@ namespace NetWasm.UI.Contrib;
 /// <remarks>
 /// <para>
 /// The element is its own scroller: give it a height. Items are placed absolutely, measured as they render, and laid
-/// out again once per update after measurements arrive (O(n · lanes)). An item keeps its lane once placed, so items
+/// out again once per update after measurements arrive. Only those around the view have a place, so scrolling and
+/// measuring cost what is on the page, however many items there are. An item keeps its lane once rendered, so items
 /// don't jump between lanes as sizes settle; a change in the number of lanes places them all again.
 /// </para>
 /// <para>

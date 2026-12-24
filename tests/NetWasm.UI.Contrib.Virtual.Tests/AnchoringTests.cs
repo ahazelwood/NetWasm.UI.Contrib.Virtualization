@@ -296,6 +296,71 @@ public class AnchoringTests
     }
 
     [Fact]
+    public void Going_to_the_end_in_End_mode_holds_it_there_from_wherever_the_user_was()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(100));
+        var (r, feed, list) = Render(items, l => l.Footer = new Slot(() => P("the end")));
+        using var renderer = r;
+        r.SetRect(r.Find("[data-virtual-list]").Children[^1], new Rect(0, 0, 400, 60));
+        r.Dispatch(feed, new DomEvent("wheel"));
+        r.Scroll(feed, 0, 3000);
+
+        list.AnchorMode = VirtualAnchorMode.End;
+        list.ScrollToIndex(99, ScrollAlign.End);
+
+        // The very end: the footer shows too.
+        Assert.Equal(10_060 - 500, feed.ScrollTop);
+        Assert.True(list.IsAtEnd);
+
+        // The rows there turn out taller than estimated, in the document first.
+        BrowserScroll(r, feed, 10_060 - 500, 10_260);
+        Assert.True(list.IsAtEnd);
+        r.SetRect(Row(r, 99), new Rect(0, 0, 400, 300));
+        Assert.Equal(10_260 - 500, feed.ScrollTop);
+
+        items.Value = [.. items.Value, .. Items(20, firstId: 100)];
+        Assert.Equal(12_260 - 500, feed.ScrollTop);
+
+        // Until the user scrolls away.
+        r.Dispatch(feed, new DomEvent("wheel"));
+        r.Scroll(feed, 0, 4000);
+        items.Value = [.. items.Value, .. Items(3, firstId: 200)];
+        Assert.Equal(4000, feed.ScrollTop);
+    }
+
+    [Fact]
+    public void Going_to_the_last_item_shows_the_item_when_the_footer_is_taller_than_the_view()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(100));
+        var (r, feed, list) = Render(items, l => l.Footer = new Slot(() => P("a long end")));
+        using var renderer = r;
+        r.SetRect(r.Find("[data-virtual-list]").Children[^1], new Rect(0, 0, 400, 700));
+
+        list.ScrollToIndex(99, ScrollAlign.End);
+
+        Assert.Equal(10_000 - 500, feed.ScrollTop);
+    }
+
+    [Fact]
+    public void Going_to_the_start_in_Start_mode_holds_it_there_from_wherever_the_user_was()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(100, firstId: 100));
+        var (r, feed, list) = Render(items);
+        using var renderer = r;
+        r.Dispatch(feed, new DomEvent("wheel"));
+        r.Scroll(feed, 0, 3000);
+
+        list.AnchorMode = VirtualAnchorMode.Start;
+        list.ScrollToIndex(0);
+        Assert.Equal(0, feed.ScrollTop);
+
+        items.Value = [.. Items(5), .. items.Value];
+        r.SetRect(Row(r, 0), new Rect(0, 0, 400, 250));
+        Assert.Equal(0, feed.ScrollTop);
+        Assert.Equal("item 0", Row(r, 0).Text);
+    }
+
+    [Fact]
     public void A_held_alignment_ends_when_the_user_scrolls()
     {
         var items = new Signal<IReadOnlyList<Item>>(Items(1000));

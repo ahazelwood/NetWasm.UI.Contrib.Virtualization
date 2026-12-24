@@ -227,11 +227,19 @@ public class GridAndMasonryTests
         r.SetRect(Board(r), new Rect(0, 0, 600, 500));
         r.Scroll(Board(r), 0, 300);
 
-        // Item 6 (lane 0, 200 to 300) grows by 80: item 9, at the top of the view, moves down 80.
+        // Item 6 (lane 0, 200 to 300) grows by 80: items 9, 10 and 11, at the top of the view, stay there.
         r.SetRect(Tile(r, 6), new Rect(0, -100, 200, 180));
 
-        Assert.Equal(380, Board(r).ScrollTop);
-        Assert.Equal((0, 380.0), masonry.PlaceOf(9));
+        var view = Board(r).ScrollTop;
+        Assert.InRange(view, 301, 380);
+        Assert.Equal((0, view), masonry.PlaceOf(9));
+        Assert.Equal((1, view), masonry.PlaceOf(10));
+        Assert.Equal((2, view), masonry.PlaceOf(11));
+
+        // Back at the start, the first tile is at the top.
+        r.Dispatch(Board(r), new DomEvent("wheel"));
+        r.Scroll(Board(r), 0, 0);
+        Assert.Equal(0, Enumerable.Range(0, 3).Min(i => masonry.PlaceOf(i).Top));
     }
 
     [Fact]
@@ -332,12 +340,14 @@ public class GridAndMasonryTests
 
         // A tile above it in its lane settles 50px taller: the jump follows.
         r.SetRect(Tile(r, 147), new Rect(0, -100, 200, 150));
-        Assert.Equal(5050, Board(r).ScrollTop);
+        var held = Board(r).ScrollTop;
+        Assert.InRange(held, 5001, 5050);
+        Assert.Equal((0, held), masonry.PlaceOf(150));
 
         // The user's hand ends the hold.
         r.Dispatch(Board(r), new DomEvent("wheel"));
         r.SetRect(Tile(r, 150), new Rect(0, 0, 200, 300));
-        Assert.Equal(5050, Board(r).ScrollTop);
+        Assert.Equal(held, Board(r).ScrollTop);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => masonry.ScrollToIndex(300));
         Assert.Throws<ArgumentOutOfRangeException>(() => masonry.PlaceOf(-1));
@@ -714,12 +724,18 @@ public class GridAndMasonryTests
 
         r.Scroll(Board(r), 0, 5000);
 
-        // Three tiles above the view in lane 0, each 0.4px taller than estimated. A browser rounds the position it is
+        // Three lines of tiles above the view, each 0.4px taller than estimated. A browser rounds the position it is
         // sent to, and says so in a scroll event when that moved it.
-        foreach (var index in new[] { 141, 144, 147 })
+        foreach (var line in new[] { 141, 144, 147 })
         {
             var before = Math.Round(Board(r).ScrollTop);
-            r.SetRect(Tile(r, index), new Rect(0, 0, 200, 100.4));
+            Scheduler.Batch(() =>
+            {
+                for (var index = line; index < line + 3; index++)
+                {
+                    r.SetRect(Tile(r, index), new Rect(0, 0, 200, 100.4));
+                }
+            });
             if (Math.Round(Board(r).ScrollTop) != before)
             {
                 r.Scroll(Board(r), 0, Math.Round(Board(r).ScrollTop));
@@ -728,5 +744,339 @@ public class GridAndMasonryTests
 
         // 1.2px in all; rounded one by one they would come to nothing.
         Assert.Equal(5001, Math.Round(Board(r).ScrollTop));
+    }
+
+    // ---- A masonry of any length
+
+    // Not whole pixels, as text seldom is.
+    private static double HeightOf(int id) => 80.25 + (id * 7919L % 13 * 20.125);
+
+    // Gives every tile on the page the height it really has, as a browser does, until none reports another one.
+    private static void MeasureAll(TestRenderer r, VirtualMasonry<Item> masonry, HashSet<string> done)
+    {
+        for (var round = 0; round < 20; round++)
+        {
+            var fresh = masonry.Rendered.Select(i => Tile(r, i)).Where(t => done.Add(t.Text)).ToList();
+            if (fresh.Count == 0)
+            {
+                return;
+            }
+
+            Scheduler.Batch(() =>
+            {
+                foreach (var tile in fresh)
+                {
+                    r.SetRect(tile, new Rect(0, 0, 200, HeightOf(int.Parse(tile.Text[5..], System.Globalization.CultureInfo.InvariantCulture))));
+                }
+            });
+        }
+
+        Assert.Fail("The tiles on the page kept changing.");
+    }
+
+    // Down each lane the tiles on the page follow each other, and together they fill the view.
+    private static void AssertFilled(TestRenderer r, VirtualMasonry<Item> masonry)
+    {
+        var view = Board(r).ScrollTop;
+        var places = masonry.Rendered.Select(i => (Id: int.Parse(Tile(r, i).Text[5..], System.Globalization.CultureInfo.InvariantCulture), Place: masonry.PlaceOf(i))).ToList();
+        for (var lane = 0; lane < 3; lane++)
+        {
+            var tiles = places.Where(p => p.Place.Lane == lane).OrderBy(p => p.Place.Top).ToList();
+            for (var i = 1; i < tiles.Count; i++)
+            {
+                Assert.Equal(tiles[i - 1].Place.Top + HeightOf(tiles[i - 1].Id), tiles[i].Place.Top, 6);
+                Assert.True(tiles[i].Id > tiles[i - 1].Id);
+            }
+
+            Assert.True(tiles[0].Place.Top <= view || tiles[0].Place.Top < 280, $"lane {lane} starts at {tiles[0].Place.Top}, the view at {view}");
+            Assert.True(tiles[^1].Place.Top + HeightOf(tiles[^1].Id) >= Math.Min(view + 500, masonry.ContentHeight - 340));
+        }
+    }
+
+    [Fact]
+    public void Measuring_and_scrolling_a_masonry_ask_nothing_of_the_items_far_from_the_view()
+    {
+        var items = Items(20_000);
+        var asked = 0;
+        var masonry = Masonry(() => items, m => m.EstimatedSize = _ =>
+        {
+            asked++;
+            return 100;
+        });
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 300_000);
+        var done = new HashSet<string>();
+        asked = 0;
+
+        for (var step = 0; step < 20; step++)
+        {
+            MeasureAll(r, masonry, done);
+            r.Dispatch(Board(r), new DomEvent("wheel"));
+            r.Scroll(Board(r), 0, Board(r).ScrollTop + 120);
+        }
+
+        Assert.InRange(asked, 0, 500);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30_000)]
+    [InlineData(90_000)]
+    public void A_masonry_has_no_gaps_and_nothing_moves_on_screen_wherever_it_is_scrolled(double start)
+    {
+        var items = Items(2000);
+        var masonry = Masonry(() => items, m => m.Overscan = 300);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        var done = new HashSet<string>();
+        r.Scroll(Board(r), 0, Math.Min(start, masonry.ContentHeight - 500));
+        MeasureAll(r, masonry, done);
+        AssertFilled(r, masonry);
+
+        for (var step = 0; step < 120; step++)
+        {
+            // Mostly up, then down again.
+            var by = step % 40 < 25 ? -170 : 230;
+            r.Dispatch(Board(r), new DomEvent("wheel"));
+            r.Scroll(Board(r), 0, Math.Max(0, Math.Min(Board(r).ScrollTop + by, masonry.ContentHeight - 500)));
+
+            // What was on screen and measured before stays where it is while the new tiles report their sizes.
+            var before = OnScreen(r, masonry).Where(t => done.Contains(t.Key)).ToDictionary(t => t.Key, t => t.Value);
+            MeasureAll(r, masonry, done);
+            if (Board(r).ScrollTop > 0)
+            {
+                AssertStill(before.Where(t => t.Value is > -80 and < 400).ToDictionary(t => t.Key, t => t.Value), OnScreen(r, masonry));
+            }
+
+            AssertFilled(r, masonry);
+        }
+    }
+
+    [Fact]
+    public void A_masonry_read_back_from_the_middle_starts_at_the_top()
+    {
+        var items = Items(300);
+        var masonry = Masonry(() => items, m => m.Overscan = 300);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        var done = new HashSet<string>();
+        r.Scroll(Board(r), 0, 5000);
+        MeasureAll(r, masonry, done);
+
+        for (var step = 0; step < 100 && Board(r).ScrollTop > 0; step++)
+        {
+            r.Dispatch(Board(r), new DomEvent("wheel"));
+            r.Scroll(Board(r), 0, Math.Max(0, Board(r).ScrollTop - 200));
+            MeasureAll(r, masonry, done);
+        }
+
+        Assert.Equal(0, Board(r).ScrollTop);
+        Assert.Contains(0, masonry.Rendered);
+
+        // The view was moved in whole pixels on the way: less than one can be left over.
+        Assert.InRange(masonry.Rendered.Min(i => masonry.PlaceOf(i).Top), 0, 0.99);
+    }
+
+    [Fact]
+    public void A_masonry_dragged_to_its_end_ends_with_its_last_items()
+    {
+        var items = Items(2000);
+        var masonry = Masonry(() => items);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        var done = new HashSet<string>();
+        for (var i = 0; i < 10; i++)
+        {
+            r.Scroll(Board(r), 0, masonry.ContentHeight - 500);
+            MeasureAll(r, masonry, done);
+        }
+
+        Assert.Contains(1999, masonry.Rendered);
+        Assert.Equal(masonry.ContentHeight, masonry.Rendered.Max(i => masonry.PlaceOf(i).Top + HeightOf(i)), 6);
+        Assert.Equal(masonry.ContentHeight - 500, Board(r).ScrollTop, 6);
+    }
+
+    private static double TopIn(TestElement tile) =>
+        double.Parse(tile.GetAttribute("style")!.Split(";top:")[1].Split("px")[0], System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void A_focused_tile_scrolled_far_away_stays_on_the_page_also_when_the_lanes_change()
+    {
+        var items = Items(2000);
+        var masonry = Masonry(() => items, m =>
+        {
+            m.Lanes = 0;
+            m.MinLaneWidth = 200;
+        });
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Focus(Tile(r, 4));
+
+        r.Scroll(Board(r), 0, 30_000);
+        Assert.Contains(4, masonry.Rendered);
+        Assert.InRange(TopIn(Tile(r, 4)), 100, 200);
+
+        r.SetRect(Board(r), new Rect(0, 0, 400, 500));
+        Assert.Equal(2, masonry.LaneCount);
+        Assert.InRange(TopIn(Tile(r, 4)), 200, 300);
+
+        // Back at the start it is in its place again, level with its neighbour.
+        r.Scroll(Board(r), 0, 0);
+        Assert.Equal(masonry.PlaceOf(4).Top, masonry.PlaceOf(5).Top);
+    }
+
+    [Fact]
+    public void A_tile_on_screen_that_moves_far_away_in_the_list_leaves_the_others_where_they_are()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(5000));
+        var asked = 0;
+        var masonry = Masonry(() => items.Value, m => m.EstimatedSize = _ =>
+        {
+            asked++;
+            return 100;
+        });
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 1000);
+        var before = OnScreen(r, masonry);
+        asked = 0;
+
+        // Tile 31 was at the view's top in the middle lane; now it is the last of the list.
+        items.Value = [.. items.Value.Where(i => i.Id != 31), new Item(31)];
+
+        var after = OnScreen(r, masonry);
+        Assert.Equal(before["tile 30"], after["tile 30"]);
+        Assert.Equal(before["tile 32"], after["tile 32"]);
+        Assert.DoesNotContain("tile 31", after.Keys);
+        Assert.InRange(masonry.Rendered.Count, 15, 21);
+    }
+
+    [Fact]
+    public void A_lane_that_ends_above_the_view_stays_as_it_is_too()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(3, firstId: 100));
+        var masonry = Masonry(() => items.Value, m => m.EstimatedSize = i => i.Id == 100 ? 3000 : 200);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 1000);
+
+        items.Value = [.. Items(3), .. items.Value];
+
+        // The tile being read is 1000px in, as before, and the lanes beside it still end 800px above the view.
+        var view = Board(r).ScrollTop;
+        Assert.Equal((0, view - 1000), masonry.PlaceOf(3));
+        Assert.Equal(view - 1000, masonry.PlaceOf(4).Top);
+        Assert.Equal(view - 1000, masonry.PlaceOf(5).Top);
+        Assert.Equal(0, Enumerable.Range(0, 6).Min(i => masonry.PlaceOf(i).Top));
+    }
+
+    [Fact]
+    public void A_jump_still_settling_goes_back_to_its_item_after_a_scroll_that_was_no_input()
+    {
+        var items = Items(3000);
+        var masonry = Masonry(() => items);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        masonry.ScrollToIndex(150);
+
+        r.Scroll(Board(r), 0, 60_000);
+        Assert.DoesNotContain(150, masonry.Rendered);
+        r.SetRect(Tile(r, masonry.Rendered[0]), new Rect(0, 0, 200, 130));
+
+        Assert.Equal(masonry.PlaceOf(150).Top, Board(r).ScrollTop);
+        Assert.Contains(150, masonry.Rendered);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void What_is_on_screen_stays_there_whatever_is_added_or_removed_around_it(int seed)
+    {
+        var random = new Random(seed);
+        var items = new Signal<IReadOnlyList<Item>>(Items(600));
+        var masonry = Masonry(() => items.Value, m => m.Overscan = 300);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 8000);
+        var done = new HashSet<string>();
+        MeasureAll(r, masonry, done);
+        var next = 10_000;
+
+        for (var step = 0; step < 60; step++)
+        {
+            if (step % 3 == 0)
+            {
+                r.Dispatch(Board(r), new DomEvent("wheel"));
+                r.Scroll(Board(r), 0, Math.Max(2000, Board(r).ScrollTop + random.Next(-400, 400)));
+                MeasureAll(r, masonry, done);
+            }
+
+            var before = OnScreen(r, masonry);
+            var shown = masonry.Rendered;
+            var list = items.Value.ToList();
+            var above = random.Next(0, shown[0]);
+            var below = random.Next(shown[^1] + 1, list.Count);
+            var count = random.Next(1, 9);
+            list.InsertRange(below, Items(count, next));
+            list.RemoveAt(above);
+            list.InsertRange(random.Next(0, above), Items(random.Next(1, 9), next + 100));
+            next += 1000;
+
+            items.Value = list;
+            AssertStill(before, OnScreen(r, masonry));
+            MeasureAll(r, masonry, done);
+            AssertStill(before, OnScreen(r, masonry));
+        }
+    }
+
+    [Fact]
+    public void Going_to_an_edge_of_a_masonry_holds_it_there_as_items_come_and_settle()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(300, firstId: 1000));
+        var masonry = Masonry(() => items.Value, m => m.Overscan = 300);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        var done = new HashSet<string>();
+        r.Dispatch(Board(r), new DomEvent("wheel"));
+        r.Scroll(Board(r), 0, 4000);
+        MeasureAll(r, masonry, done);
+
+        masonry.AnchorMode = VirtualAnchorMode.End;
+        masonry.ScrollToIndex(299);
+        MeasureAll(r, masonry, done);
+        Assert.Equal(masonry.ContentHeight - 500, Board(r).ScrollTop, 6);
+
+        items.Value = [.. items.Value, .. Items(60, firstId: 2000)];
+        MeasureAll(r, masonry, done);
+        Assert.Contains(359, masonry.Rendered);
+        Assert.Equal(masonry.ContentHeight - 500, Board(r).ScrollTop, 6);
+
+        masonry.AnchorMode = VirtualAnchorMode.Start;
+        masonry.ScrollToIndex(0);
+        MeasureAll(r, masonry, done);
+        Assert.Equal(0, Board(r).ScrollTop);
+
+        items.Value = [.. Items(60), .. items.Value];
+        MeasureAll(r, masonry, done);
+        Assert.Equal(0, Board(r).ScrollTop);
+        Assert.Equal("tile 0", Tile(r, 0).Text);
+    }
+
+    [Fact]
+    public void A_masonry_held_at_its_end_follows_many_new_items()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(300));
+        var masonry = Masonry(() => items.Value, m => m.AnchorMode = VirtualAnchorMode.End);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 9500);
+        Assert.Contains(299, masonry.Rendered);
+
+        items.Value = Items(3000);
+
+        Assert.Contains(2999, masonry.Rendered);
+        Assert.Equal(masonry.ContentHeight - 500, Board(r).ScrollTop);
     }
 }

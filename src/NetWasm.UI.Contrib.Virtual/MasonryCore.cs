@@ -19,6 +19,9 @@ internal sealed class MasonryCore : Component, INearEndOwner
     private const int MaxRealigns = 16;
     private const double EdgeSlack = 2;
 
+    // More than any distance in the view, measured or not.
+    private const double AboveView = 1e12;
+
     // Two roundings of half a pixel: a scroll event nearer than this to the position asked for is that scroll, rounded.
     private const double MaxRounding = 1;
 
@@ -34,22 +37,31 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
     private ItemSource list = ItemSource.Empty;
     private object[] keys = Array.Empty<object>();
+
+    // Every item's height and the gap after it, measured or estimated.
+    private readonly SizeIndex extents = new();
+
+    // Only the items around the view have a place: those from placedFrom to before placedTo, in the three arrays by index.
+    // The lanes grow up and down from there as the view moves, and items far from it are let go, so scrolling and measuring
+    // cost what is on the page and not what is in the list. An item let go comes back to the same place: it keeps its lane.
+    private int placedFrom;
+    private int placedTo;
     private int[] laneAt = Array.Empty<int>();
     private double[] top = Array.Empty<double>();
     private double[] size = Array.Empty<double>();
-    private List<int>[] byLane = Array.Empty<List<int>>();
-    private double[] laneHeight = Array.Empty<double>();
+    private double[] laneStart = Array.Empty<double>();
+    private double[] laneEnd = Array.Empty<double>();
 
-    // The space above each lane's first item: what keeps the lanes level with each other on screen when more was added,
-    // or turned out taller, above the view in one than in another. At least one lane has none.
-    private double[] lead = Array.Empty<double>();
+    // The mean top of the lanes' first items. Not 0 when more was added above the view in one lane than in another: what is
+    // on screen stays level, so the start doesn't.
+    private double unevenStart;
 
-    // For the next layout: each lane's item to keep still and where its top was (without an item, where the lane ended).
+    // For the next layout: each lane's item to keep still and where its top was (without an item, where the lane is).
     private (object? Key, double Top, double Score)[] still = Array.Empty<(object?, double, double)>();
-    private bool holding;
 
-    // How far the last layout moved what it kept still.
-    private double shifted;
+    // The rendered items have another place, or index, than their styles and attributes say.
+    private bool placesChanged;
+    private bool focusedApart;
     private int lanes = 1;
     private double width = -1;
     private double viewport = -1;
@@ -190,7 +202,7 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
     /// <summary>Where item <paramref name="index"/> is: its lane and its top, in pixels from the content's top.</summary>
     public (int Lane, double Top) PlaceOf(int index) => ((uint)index < (uint)list.Count)
-        ? (laneAt[index], top[index])
+        ? Locate(index)
         : throw new ArgumentOutOfRangeException(nameof(index));
 
     /// <summary>Scrolls so item <paramref name="index"/> is at the top of the view, held there as sizes settle.</summary>
@@ -204,10 +216,10 @@ internal sealed class MasonryCore : Component, INearEndOwner
         aligning = keys[index];
         heldKey = keys[index];
         realigns = 0;
-        if (Array.Exists(lead, space => space > 0))
+        if (!IsPlaced(index) || placedFrom == 0)
         {
-            // Another place is shown: nothing on screen has to stay level, so the lanes start at the top again.
-            Layout();
+            // Another place is shown: nothing on screen has to stay level, so the lanes start level again.
+            StartAt(index);
         }
 
         AlignTo(index);
@@ -217,7 +229,7 @@ internal sealed class MasonryCore : Component, INearEndOwner
     // As in VirtualListCore: for the feed's keys, what is in view stays where it is and is held.
     private void Reveal(int index)
     {
-        if (top[index] >= scrollTop && top[index] + size[index] <= scrollTop + Viewport)
+        if (IsPlaced(index) && top[index] >= scrollTop && top[index] + size[index] <= scrollTop + Viewport)
         {
             aligning = null;
             heldKey = keys[index];
@@ -243,10 +255,6 @@ internal sealed class MasonryCore : Component, INearEndOwner
         _ = new Effect(() =>
         {
             var next = items();
-            // Read here, tracked: a list that tracks its own reads (an observable list kept in a model, returned
-            // by a getter that reads nothing reactive) then updates the view when it changes in place. A plain
-            // list tracks nothing, so this costs it one call.
-            _ = next.Count;
             Scheduler.Untracked(() => SetList(next));
         });
 
@@ -317,8 +325,12 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
             if (rect.Width > 0 && Math.Abs(rect.Width - width) > 0.5)
             {
+                CaptureAnchor();
                 SetWidth(rect.Width);
-                Relayout();
+                ResetExtents();
+                Place(everything: true);
+                Realign();
+                Show();
                 return;
             }
 
@@ -345,13 +357,8 @@ internal sealed class MasonryCore : Component, INearEndOwner
     {
         get
         {
-            var shortest = double.MaxValue;
-            foreach (var h in laneHeight)
-            {
-                shortest = Math.Min(shortest, h);
-            }
-
-            return list.Count == 0 ? 0 : shortest - (scrollTop + Viewport);
+            var end = placedTo < list.Count ? EstimatedEnd : laneEnd[LowestOf(laneEnd)];
+            return list.Count == 0 ? 0 : end - (scrollTop + Viewport);
         }
     }
 
@@ -363,19 +370,14 @@ internal sealed class MasonryCore : Component, INearEndOwner
     {
         width = next;
         var count = Lanes > 0 ? Lanes : Math.Max(1, (int)Math.Floor((width + Gap) / (Math.Max(1, MinLaneWidth) + Gap)));
-        if (count != lanes || byLane.Length != count)
+        if (count != lanes || laneEnd.Length != count)
         {
             // Another number of lanes: every item is placed again.
             lanes = count;
             laneOf.Clear();
-            byLane = new List<int>[count];
-            for (var l = 0; l < count; l++)
-            {
-                byLane[l] = new List<int>();
-            }
-
-            laneHeight = new double[count];
-            lead = new double[count];
+            laneStart = new double[count];
+            laneEnd = new double[count];
+            placedFrom = placedTo = 0;
             still = new (object?, double, double)[count];
         }
     }
@@ -385,7 +387,6 @@ internal sealed class MasonryCore : Component, INearEndOwner
     private void SetList(ItemSource next)
     {
         CaptureAnchor();
-        var keep = anchor?.Key;
         list = next;
         var n = next.Count;
         if (keys.Length < n)
@@ -408,8 +409,15 @@ internal sealed class MasonryCore : Component, INearEndOwner
         Array.Clear(keys, n, keys.Length - n);
         Prune(laneOf, n);
         Prune(measured, n);
-        Layout();
-        RestoreAnchor();
+        ResetExtents();
+        if (pin != VirtualAnchorMode.None)
+        {
+            // Held at an edge, which is another item's now: an earlier jump to the one that was there is over.
+            aligning = null;
+        }
+
+        var keep = anchor?.Key;
+        Place(everything: true);
         if (keep is not null && IndexOfKey(keep) >= 0)
         {
             heldKey = keep;
@@ -417,6 +425,8 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
         Show();
     }
+
+    private void ResetExtents() => extents.Reset(list.Count, index => SizeOf(index) + Gap);
 
     // Lanes and sizes of items that left stay in case they come back, but not without bound.
     private void Prune<TValue>(Dictionary<object, TValue> map, int count)
@@ -452,142 +462,317 @@ internal sealed class MasonryCore : Component, INearEndOwner
         return list.EstimateAt(index, DefaultSize);
     }
 
-    /// <summary>
-    /// Places every item, in order: in its lane if it has been rendered, else in the one that is shortest there. When
-    /// <see cref="CaptureAnchor"/> said what to keep still, every lane moves by the same amount, so what is on screen
-    /// stays as it is: the lanes with less above the view get the difference as space above their first item. Items never
-    /// seen go where that space gets smallest. O(n · lanes).
-    /// </summary>
-    private void Layout()
+    private bool IsPlaced(int index) => index >= placedFrom && index < placedTo;
+
+    private double MaxScrollTop => Math.Max(0, height.Peek().Px - Viewport);
+
+    // Where the lanes would end if the items not placed yet filled them evenly.
+    private double EstimatedEnd => Mean(laneEnd) + ((extents.Total - extents.OffsetOf(placedTo)) / lanes);
+
+    // Another list, width or sizes: gives the items around the view their places again. What CaptureAnchor chose stays where
+    // it is in every lane, and the rest moves away from it. `everything` is for another list or width, which cost O(n) anyway.
+    private void Place(bool everything)
     {
-        Array.Clear(laneHeight, 0, laneHeight.Length);
-        foreach (var lane in byLane)
+        placesChanged = true;
+        var edge = pin;
+        var follow = anchor;
+        pin = VirtualAnchorMode.None;
+        anchor = null;
+        var index = follow is { } a ? IndexOfKey(a.Key) : -1;
+        if (edge == VirtualAnchorMode.Start)
         {
-            lane.Clear();
+            StartAt(0);
+            ScrollTo(0);
         }
-
-        // The first item in order that is kept still: what comes before it can be new or never seen.
-        var first = list.Count;
-        var stillAt = new int[lanes];
-        for (var l = 0; l < lanes; l++)
+        else if (laneOf.Count > 0 && StackAround(index))
         {
-            stillAt[l] = holding && still[l].Key is { } key ? IndexOfKey(key) : -1;
-            if (stillAt[l] >= 0)
+            if (everything)
             {
-                first = Math.Min(first, stillAt[l]);
-            }
-        }
-
-        holding = first < list.Count;
-        if (!holding)
-        {
-            first = 0;
-        }
-
-        // How far each lane's kept item moves down, before any space above the lane: starts at minus where it was, plus
-        // the items seen above it, and grows with the unseen ones placed there.
-        var moves = new double[lanes];
-        for (var l = 0; l < lanes; l++)
-        {
-            moves[l] = holding ? -still[l].Top : 0;
-        }
-
-        for (var i = 0; i < list.Count; i++)
-        {
-            size[i] = SizeOf(i);
-            laneAt[i] = laneOf.TryGetValue(keys[i], out var lane) ? lane : -1;
-            if (laneAt[i] >= 0 && i < (stillAt[lane] >= 0 ? stillAt[lane] : first))
-            {
-                moves[lane] += size[i] + Gap;
-            }
-        }
-
-        for (var i = 0; i < first; i++)
-        {
-            if (laneAt[i] < 0)
-            {
-                laneAt[i] = LowestOf(moves);
-                moves[laneAt[i]] += size[i] + Gap;
+                unevenStart = MeasureStart();
             }
 
-            Place(i);
+            // What the eye was on may have left the list: then no further than the end, where the browser would stop it.
+            Settle(toEnd: edge == VirtualAnchorMode.End, clamp: everything && index < 0);
         }
-
-        shifted = holding ? HighestOf(moves) : 0;
-        for (var l = 0; l < lanes; l++)
+        else if (index >= 0)
         {
-            lead[l] = holding ? shifted - moves[l] : 0;
-            laneHeight[l] += lead[l];
+            // Another number of lanes: every item is placed anew, and the view follows the one the eye was on.
+            StartAt(index);
+            MoveTo(top[index] + follow!.Value.Shift);
+            Settle(toEnd: edge == VirtualAnchorMode.End, clamp: false);
         }
-
-        for (var i = 0; i < first; i++)
+        else
         {
-            top[i] += lead[laneAt[i]];
+            StartNear(scrollTop);
+            Settle(toEnd: edge == VirtualAnchorMode.End, clamp: true);
         }
-
-        for (var i = first; i < list.Count; i++)
-        {
-            if (laneAt[i] < 0)
-            {
-                laneAt[i] = LowestOf(laneHeight);
-            }
-
-            Place(i);
-        }
-
-        if (holding)
-        {
-            LevelLanes(stillAt);
-        }
-
-        holding = false;
-        Array.Clear(still, 0, still.Length);
-        height.Value = new Length(list.Count == 0 ? 0 : Math.Max(0, HighestOf(laneHeight) - Gap));
-        layoutVersion.Value++;
     }
 
-    private void Place(int index)
+    // Places what is in view, then holds the view at the end or lets it go no further. The end is an estimate until the last
+    // items are placed, which going there does, so this looks again, a few times at most.
+    private void Settle(bool toEnd, bool clamp)
     {
-        var lane = laneAt[index];
-        top[index] = laneHeight[lane];
-        laneHeight[lane] += size[index] + Gap;
-        byLane[lane].Add(index);
+        FillView();
+        for (var i = 0; i < 3 && (toEnd || (clamp && scrollTop > MaxScrollTop)) && Math.Abs(scrollTop - MaxScrollTop) > 0.01; i++)
+        {
+            ScrollTo(MaxScrollTop);
+            FillView();
+        }
     }
 
-    // New items between the first kept item and another lane's went above that one: level the lanes for them too.
-    private void LevelLanes(int[] stillAt)
+    private void ScrollTo(double y)
     {
-        var moves = new double[lanes];
+        if (Math.Abs(y - scrollTop) > 0.01)
+        {
+            scrollTop = y;
+            scrollPending = scrollAbsolute = true;
+        }
+    }
+
+    // Stacks the items from the first to the last of those kept still, then moves each lane so that its own is where it was.
+    // False when none of them is in the list any more.
+    private bool StackAround(int eye)
+    {
+        // One that is now far from the rest in order can't stay on screen with them: it is left out, or every item between
+        // would be placed.
+        var reach = 64 + (2 * rows.Peek().Count);
+        var kept = new int[lanes];
+        int first = int.MaxValue, last = -1;
         for (var l = 0; l < lanes; l++)
         {
-            moves[l] = stillAt[l] >= 0 ? top[stillAt[l]] - still[l].Top : shifted;
+            kept[l] = still[l].Key is { } key ? IndexOfKey(key) : -1;
+            if (kept[l] < 0)
+            {
+                continue;
+            }
+
+            if (eye < 0)
+            {
+                eye = kept[l];
+            }
+
+            if (Math.Abs(kept[l] - eye) > reach)
+            {
+                kept[l] = -1;
+                continue;
+            }
+
+            first = Math.Min(first, kept[l]);
+            last = Math.Max(last, kept[l]);
         }
 
-        var furthest = HighestOf(moves);
-        if (furthest - moves[LowestOf(moves)] <= 0.01)
+        if (last < 0)
         {
-            return;
+            return false;
         }
 
-        var least = double.MaxValue;
         for (var l = 0; l < lanes; l++)
         {
-            moves[l] = furthest - moves[l];
-            least = Math.Min(least, lead[l] + moves[l]);
+            laneStart[l] = laneEnd[l] = still[l].Top;
         }
 
-        // At least one lane starts at the top.
-        shifted = furthest - least;
+        placedFrom = placedTo = first;
+        while (placedTo <= last)
+        {
+            AddBelow();
+        }
+
+        var by = new double[lanes];
         for (var l = 0; l < lanes; l++)
         {
-            moves[l] -= least;
-            lead[l] += moves[l];
-            laneHeight[l] += moves[l];
+            by[l] = kept[l] >= 0 ? still[l].Top - top[kept[l]] : 0;
+            laneStart[l] += by[l];
+            laneEnd[l] += by[l];
         }
 
-        for (var i = 0; i < list.Count; i++)
+        for (var i = placedFrom; i < placedTo; i++)
         {
-            top[i] += moves[laneAt[i]];
+            top[i] += by[laneAt[i]];
+        }
+
+        return true;
+    }
+
+    // Starts from the first item, with the lanes level, and leaves the places around item `index`. O(index).
+    private void StartAt(int index)
+    {
+        placesChanged = true;
+        Array.Clear(laneStart, 0, lanes);
+        Array.Clear(laneEnd, 0, lanes);
+        unevenStart = 0;
+        placedFrom = placedTo = 0;
+        while (placedTo <= index)
+        {
+            AddBelow();
+            if (placedTo - placedFrom > 3 * lanes)
+            {
+                RemoveAbove();
+            }
+        }
+    }
+
+    // Starts in the middle, for a view far from any place known (the scrollbar was dragged): the lanes start level a little
+    // before the item that would be there. O(log n).
+    private void StartNear(double y)
+    {
+        placesChanged = true;
+        var at = Math.Max(0, extents.IndexAt(Math.Max(0, y) * lanes) - (3 * lanes));
+        var level = Math.Floor(extents.OffsetOf(at) / lanes);
+        for (var l = 0; l < lanes; l++)
+        {
+            laneStart[l] = laneEnd[l] = level;
+        }
+
+        unevenStart = 0;
+        placedFrom = placedTo = at;
+    }
+
+    // An item stays in the lane it was rendered in; one never seen goes in the lane that is shortest there.
+    private void AddBelow()
+    {
+        var i = placedTo++;
+        size[i] = extents.SizeAt(i) - Gap;
+        var lane = laneAt[i] = laneOf.TryGetValue(keys[i], out var own) ? own : LowestOf(laneEnd);
+        top[i] = laneEnd[lane];
+        laneEnd[lane] += size[i] + Gap;
+    }
+
+    private void AddAbove()
+    {
+        var i = --placedFrom;
+        size[i] = extents.SizeAt(i) - Gap;
+        var lane = laneAt[i] = laneOf.TryGetValue(keys[i], out var own) ? own : HighestOf(laneStart);
+        laneStart[lane] -= size[i] + Gap;
+        top[i] = laneStart[lane];
+    }
+
+    private void RemoveAbove()
+    {
+        var i = placedFrom++;
+        laneStart[laneAt[i]] = top[i] + size[i] + Gap;
+    }
+
+    private void RemoveBelow()
+    {
+        var i = --placedTo;
+        laneEnd[laneAt[i]] = top[i];
+    }
+
+    // Gives every item in view plus overscan a place, and lets those outside it go.
+    private void FillView()
+    {
+        // Twice at most: the start of the list can be nearer than was thought, which moves the view within it.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var from = scrollTop - Overscan;
+            var to = scrollTop + Viewport + Overscan;
+            if (laneEnd[HighestOf(laneEnd)] < from - Viewport || laneStart[LowestOf(laneStart)] > to + Viewport)
+            {
+                StartNear(scrollTop);
+            }
+
+            while (placedTo < list.Count && laneEnd[LowestOf(laneEnd)] <= to)
+            {
+                AddBelow();
+            }
+
+            while (placedFrom > 0 && laneStart[HighestOf(laneStart)] >= from)
+            {
+                AddAbove();
+            }
+
+            while (placedTo - placedFrom > 1 && top[placedTo - 1] > to)
+            {
+                RemoveBelow();
+            }
+
+            while (placedTo - placedFrom > 1 && top[placedFrom] + size[placedFrom] < from)
+            {
+                RemoveAbove();
+            }
+
+            if (!AlignStart())
+            {
+                break;
+            }
+        }
+
+        var end = laneEnd[HighestOf(laneEnd)];
+        height.Value = new Length(list.Count == 0 ? 0 : Math.Max(0, (placedTo < list.Count ? Math.Max(end, EstimatedEnd) : end) - Gap));
+    }
+
+    // Moves the items and the view by the same amount, so that the space above is what the items there take: the first one is
+    // at the top, or, while it has no place, the lanes start where their share of the sizes before them ends. In whole
+    // pixels, as a scroll the user has going is moved: with a part of one, everything on screen would tremble.
+    private bool AlignStart()
+    {
+        var by = placedFrom == 0
+            ? Math.Ceiling(-laneStart[LowestOf(laneStart)] - 0.01)
+            : Math.Round((extents.OffsetOf(placedFrom) / lanes) + unevenStart - Mean(laneStart));
+        if (by != 0)
+        {
+            placesChanged = true;
+            for (var i = placedFrom; i < placedTo; i++)
+            {
+                top[i] += by;
+            }
+
+            for (var l = 0; l < lanes; l++)
+            {
+                laneStart[l] += by;
+                laneEnd[l] += by;
+            }
+
+            MoveTo(scrollTop + by);
+        }
+
+        if (placedFrom == 0)
+        {
+            unevenStart = Mean(laneStart);
+        }
+
+        return by != 0;
+    }
+
+    // The mean top of the lanes' first items, once those above the view are placed up to the first one. O(n).
+    private double MeasureStart()
+    {
+        var starts = (double[])laneStart.Clone();
+        for (var i = placedFrom - 1; i >= 0; i--)
+        {
+            starts[laneOf.TryGetValue(keys[i], out var own) ? own : HighestOf(starts)] -= extents.SizeAt(i);
+        }
+
+        return Mean(starts) - starts[LowestOf(starts)];
+    }
+
+    // Where an item is, or would be if the view went there from where it is now.
+    private (int Lane, double Top) Locate(int index)
+    {
+        if (IsPlaced(index))
+        {
+            return (laneAt[index], top[index]);
+        }
+
+        var below = index >= placedTo;
+        var edges = (double[])(below ? laneEnd : laneStart).Clone();
+        for (var i = below ? placedTo : placedFrom - 1; ; i += below ? 1 : -1)
+        {
+            var lane = laneOf.TryGetValue(keys[i], out var own) ? own : below ? LowestOf(edges) : HighestOf(edges);
+            if (!below)
+            {
+                edges[lane] -= extents.SizeAt(i);
+            }
+
+            if (i == index)
+            {
+                return (lane, edges[lane]);
+            }
+
+            if (below)
+            {
+                edges[lane] += extents.SizeAt(i);
+            }
         }
     }
 
@@ -606,23 +791,37 @@ internal sealed class MasonryCore : Component, INearEndOwner
         return lowest;
     }
 
-    private static double HighestOf(double[] values)
+    // The first lane with the highest value.
+    private static int HighestOf(double[] values)
     {
-        var highest = values[0];
-        foreach (var value in values)
+        var highest = 0;
+        for (var l = 1; l < values.Length; l++)
         {
-            highest = Math.Max(highest, value);
+            if (values[l] > values[highest])
+            {
+                highest = l;
+            }
         }
 
         return highest;
     }
 
-    // Lays everything out again, keeping the item at the top of the view where it is.
+    private static double Mean(double[] values)
+    {
+        var sum = 0d;
+        foreach (var value in values)
+        {
+            sum += value;
+        }
+
+        return sum / values.Length;
+    }
+
+    // After sizes were measured: lays out what is around the view again, keeping what is on screen where it is.
     private void Relayout()
     {
         CaptureAnchor();
-        Layout();
-        RestoreAnchor();
+        Place(everything: false);
         Realign();
         Show();
     }
@@ -633,18 +832,15 @@ internal sealed class MasonryCore : Component, INearEndOwner
     {
         anchor = null;
         pin = VirtualAnchorMode.None;
-        holding = false;
         if ((AnchorMode & VirtualAnchorMode.Start) != 0 && scrollTop <= EdgeSlack)
         {
             pin = VirtualAnchorMode.Start;
             return;
         }
 
-        // No lane is known before the first layout and after the number of lanes changed: every item is placed anew.
-        holding = laneOf.Count > 0;
         for (var l = 0; l < lanes; l++)
         {
-            still[l] = (null, laneHeight[l], double.MaxValue);
+            still[l] = (null, laneEnd[l], double.MaxValue);
         }
 
         // Nearest the view's top is what the eye is on (in lanes, the first item in order can start well above the view).
@@ -652,11 +848,16 @@ internal sealed class MasonryCore : Component, INearEndOwner
         // above it in its lane with it, so holding it would let the rest move.
         var best = -1;
         var bestScore = double.MaxValue;
-        foreach (var entry in rows.Peek())
+        for (var i = placedFrom; i < placedTo; i++)
         {
-            var i = IndexOfKey(entry.Key);
-            if (i < 0 || top[i] + size[i] <= scrollTop)
+            if (top[i] + size[i] <= scrollTop)
             {
+                // Above the view: only for a lane with nothing in it, which has ended there.
+                if (still[laneAt[i]].Score >= AboveView)
+                {
+                    still[laneAt[i]] = (keys[i], top[i], AboveView);
+                }
+
                 continue;
             }
 
@@ -667,7 +868,7 @@ internal sealed class MasonryCore : Component, INearEndOwner
                 bestScore = score;
             }
 
-            if (holding && score < still[laneAt[i]].Score)
+            if (score < still[laneAt[i]].Score)
             {
                 still[laneAt[i]] = (keys[i], top[i], score);
             }
@@ -679,13 +880,10 @@ internal sealed class MasonryCore : Component, INearEndOwner
             return;
         }
 
-        if (heldKey is { } held && IndexOfKey(held) is var h && h >= 0)
+        if (heldKey is { } held && IndexOfKey(held) is var h && IsPlaced(h))
         {
             best = h;
-            if (holding)
-            {
-                still[laneAt[h]] = (held, top[h], 0);
-            }
+            still[laneAt[h]] = (held, top[h], 0);
         }
 
         if (best >= 0)
@@ -696,41 +894,6 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
     private bool IsMeasured(int index) =>
         measured.TryGetValue(keys[index], out var m) && Math.Abs(m.Width - LaneWidth) <= 0.5;
-
-    private void RestoreAnchor()
-    {
-        if (pin != VirtualAnchorMode.None)
-        {
-            var edge = pin == VirtualAnchorMode.Start ? 0 : Math.Max(0, height.Peek().Px - Viewport);
-            pin = VirtualAnchorMode.None;
-            if (Math.Abs(edge - scrollTop) > 0.01)
-            {
-                scrollTop = edge;
-                scrollPending = scrollAbsolute = true;
-            }
-
-            return;
-        }
-
-        if (anchor is not { } a)
-        {
-            return;
-        }
-
-        anchor = null;
-        var index = IndexOfKey(a.Key);
-        if (index >= 0)
-        {
-            MoveTo(top[index] + a.Shift);
-        }
-        else
-        {
-            // It left the list: the lanes that still have the item they kept say where the view goes, and no further than
-            // the end, where the browser would stop it.
-            MoveTo(Math.Min(scrollTop + shifted, height.Peek().Px - Viewport));
-            scrollAbsolute = scrollPending;
-        }
-    }
 
     // Moves the view by a correction, which leaves a scroll that the user has going.
     private void MoveTo(double y)
@@ -746,10 +909,17 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
     private void AlignTo(int index)
     {
-        var target = Math.Max(0, Math.Min(top[index], height.Peek().Px - Viewport));
-        if (Math.Abs(target - scrollTop) > 0.01)
+        if (!IsPlaced(index))
         {
-            scrollTop = target;
+            StartAt(index);
+        }
+
+        // There first, as the end isn't known before the items below it have a place, and then no further than the end.
+        var from = scrollTop;
+        scrollTop = top[index];
+        Settle(toEnd: false, clamp: true);
+        if (Math.Abs(scrollTop - from) > 0.01)
+        {
             scrollPending = scrollAbsolute = true;
             realigns++;
         }
@@ -808,8 +978,8 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
         // Scrolling doesn't always come with an input event (a fling that was still running, find-in-page): an item out
         // of view is let go, or later layouts would keep it still and let what is on screen move.
-        if (heldKey is { } held && IndexOfKey(held) is var h && h >= 0
-            && (top[h] + size[h] < scrollTop - EdgeSlack || top[h] > scrollTop + Viewport + EdgeSlack))
+        if (heldKey is { } held && IndexOfKey(held) is var h
+            && (!IsPlaced(h) || top[h] + size[h] < scrollTop - EdgeSlack || top[h] > scrollTop + Viewport + EdgeSlack))
         {
             heldKey = null;
         }
@@ -819,7 +989,8 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
     private void Measured(object key, Rect rect)
     {
-        if (IndexOfKey(key) < 0 || rect.Height <= 0)
+        var index = IndexOfKey(key);
+        if (index < 0 || rect.Height <= 0)
         {
             return;
         }
@@ -830,6 +1001,7 @@ internal sealed class MasonryCore : Component, INearEndOwner
         }
 
         measured[key] = (rect.Height, rect.Width);
+        extents.Set(index, SizeOf(index) + Gap);
         if (layoutQueued)
         {
             return;
@@ -847,45 +1019,43 @@ internal sealed class MasonryCore : Component, INearEndOwner
         });
     }
 
-    /// <summary>Shows the items that meet the view plus overscan: O(lanes · log n + rendered).</summary>
+    /// <summary>Shows the items that meet the view plus overscan: O(rendered · lanes + log n).</summary>
     private void Show()
     {
+        FillView();
         var from = scrollTop - Overscan;
         var to = scrollTop + Viewport + Overscan;
         var picked = pickedBuffer;
         picked.Clear();
-        foreach (var lane in byLane)
+        for (var i = placedFrom; i < placedTo; i++)
         {
-            // Tops rise along a lane: the first item that ends below `from`, by binary search.
-            int lo = 0, hi = lane.Count;
-            while (lo < hi)
+            if (top[i] + size[i] >= from && top[i] <= to)
             {
-                var mid = (lo + hi) >> 1;
-                if (top[lane[mid]] + size[lane[mid]] < from)
-                {
-                    lo = mid + 1;
-                }
-                else
-                {
-                    hi = mid;
-                }
-            }
-
-            for (var k = lo; k < lane.Count && top[lane[k]] <= to; k++)
-            {
-                picked.Add(lane[k]);
+                picked.Add(i);
+                laneOf.TryAdd(keys[i], laneAt[i]);
             }
         }
 
         if (focusedKey is { } focused && IndexOfKey(focused) is var f && f >= 0 && !picked.Contains(f))
         {
             picked.Add(f);
+            picked.Sort();
+            focusedApart = placesChanged = true;
+
+            // It has none after the number of lanes changed.
+            laneOf.TryAdd(focused, f % lanes);
+        }
+        else if (focusedApart)
+        {
+            // In view again: it has a place of its own now, and not the one worked out for it.
+            focusedApart = false;
+            placesChanged = true;
         }
 
-        picked.Sort();
-        foreach (var i in picked)
+        if (placesChanged)
         {
-            laneOf.TryAdd(keys[i], laneAt[i]);
+            placesChanged = false;
+            layoutVersion.Value++;
         }
 
         // The rendered items change far less often than the view moves: compare before building a new list.
@@ -980,8 +1150,8 @@ internal sealed class MasonryCore : Component, INearEndOwner
 
     private int LaneAt(object key)
     {
-        var index = IndexAt(key);
-        return index >= 0 ? laneAt[index] : -1;
+        _ = layoutVersion.Value;
+        return laneOf.TryGetValue(key, out var lane) ? lane : -1;
     }
 
     private string PlaceStyle(object key)
@@ -993,9 +1163,14 @@ internal sealed class MasonryCore : Component, INearEndOwner
             return VirtualListCore.KeptStyle;
         }
 
+        // One kept for its focus only is about where it would be, which is near enough for a browser to scroll to it.
+        var y = IsPlaced(index) ? top[index]
+            : index < placedFrom ? (extents.OffsetOf(index) / lanes) + unevenStart
+            : Mean(laneEnd) + ((extents.OffsetOf(index) - extents.OffsetOf(placedTo)) / lanes);
         var w = LaneWidth;
+
         // From the start side: lanes run right to left on a right-to-left page, as its text does.
-        return "position:absolute;box-sizing:border-box;inset-inline-start:" + Css.Px(laneAt[index] * (w + Gap)) + ";top:" + Css.Px(top[index])
+        return "position:absolute;box-sizing:border-box;inset-inline-start:" + Css.Px(laneOf[key] * (w + Gap)) + ";top:" + Css.Px(y)
             + ";width:" + Css.Px(w);
     }
 

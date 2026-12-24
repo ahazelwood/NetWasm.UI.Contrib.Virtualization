@@ -110,8 +110,11 @@ public class HoldAndRestoreTests
         var first = (int)(scrolledTo / RowSize) * 3;
         r.SetRect(Row(r, first - 3), new Rect(0, -RowSize, laneWidth, RowSize + grown));
 
-        Assert.Equal(scrolledTo + grown, board.ScrollTop);
-        Assert.Equal((0, scrolledTo + grown), masonry.PlaceOf(first));
+        // The tile at the view's top is still there, and so are its neighbours in the other lanes.
+        Assert.Equal((0, board.ScrollTop), masonry.PlaceOf(first));
+        Assert.Equal((1, board.ScrollTop), masonry.PlaceOf(first + 1));
+        Assert.Equal((2, board.ScrollTop), masonry.PlaceOf(first + 2));
+        Assert.InRange(board.ScrollTop, scrolledTo + 1, scrolledTo + grown);
     }
 
     private const int PageSize = 50;
