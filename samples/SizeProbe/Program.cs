@@ -20,6 +20,15 @@ public static partial class Program
     public static void Start() => BrowserApp.Start(new App(), "#app");
 }
 
+#if PROBE_LISTREACTIVE
+public sealed partial class LiveRow
+{
+    public int Id { get; init; }
+
+    [Reactive] public partial string Text { get; set; }
+}
+#endif
+
 /// <summary>A button that adds a row, and the rows: shown by the framework's own For, or by the part being measured.</summary>
 public sealed class App : Component
 {
@@ -49,6 +58,35 @@ public sealed class App : Component
         Div(Style("height:300px;overflow-y:auto"), new For<Row, int>(() => rows.Value, r => r.Id, r => Div(Item(r))));
 #elif PROBE_LIST
     private static Content Rows(Signal<IReadOnlyList<Row>> rows) => List(rows);
+#elif PROBE_LISTREACTIVE
+    // The items' own properties are signals.
+    private static Content Rows(Signal<IReadOnlyList<Row>> rows)
+    {
+        var items = new List<LiveRow>();
+        foreach (var row in rows.Peek())
+        {
+            items.Add(new LiveRow { Id = row.Id, Text = row.Text });
+        }
+
+        return Spread(
+            Button(OnClick(() => items[0].Text += "!"), "Change"),
+            new VirtualList<LiveRow>
+            {
+                Items = () => items,
+                Key = r => r.Id,
+                Row = new Slot<LiveRow>(r => P(Text(() => r.Text))),
+                Attributes = [Style("height:300px")],
+            });
+    }
+#elif PROBE_LISTSIGNAL
+    // The list itself is reactive (SignalList, after NetWasm.UI 0.23.0).
+    private static Content Rows(Signal<IReadOnlyList<Row>> rows)
+    {
+        var items = new SignalList<Row>(rows.Peek());
+        var list = List(rows);
+        list.Items = () => items;
+        return Spread(Button(OnClick(() => items.RemoveAt(0)), "Remove"), list);
+    }
 #elif PROBE_LISTNEAREND
     private static Content Rows(Signal<IReadOnlyList<Row>> rows)
     {
@@ -101,10 +139,10 @@ public sealed class App : Component
         return Spread(list, paged, grid, masonry);
     }
 #else
-#error Unknown Probe: None, List, ListNearEnd, ListGroups, ListPaged, Grid, Masonry or All.
+#error Unknown Probe: None, List, ListReactive, ListSignal, ListNearEnd, ListGroups, ListPaged, Grid, Masonry or All.
 #endif
 
-#if !PROBE_NONE && !PROBE_GRID && !PROBE_MASONRY
+#if !PROBE_NONE && !PROBE_LISTREACTIVE && !PROBE_GRID && !PROBE_MASONRY
     private static VirtualList<Row> List(Signal<IReadOnlyList<Row>> rows) => new()
     {
         Items = () => rows.Value,

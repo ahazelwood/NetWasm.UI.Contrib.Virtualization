@@ -18,7 +18,7 @@ const marks = {
   "the masonry": "data-virtual-masonry",
 };
 const uses = {
-  None: [], List: [], ListPaged: [],
+  None: [], List: [], ListReactive: [], ListSignal: [], ListPaged: [],
   ListNearEnd: ["loading more near the end"],
   ListGroups: ["sticky group headers"],
   Grid: ["the grid"],

@@ -1,0 +1,11 @@
+@using NetWasm.UI.Contrib.Virtual.Tests
+@using MailList = NetWasm.UI.Contrib.VirtualList<NetWasm.UI.Contrib.Virtual.Tests.InboxTests.LiveMail>
+<main>
+    <MailList Items="@(() => Mails)" Key="@(m => m.Id)" EstimatedSize="@(_ => 100)" Overscan="@(0)">
+        <template slot="Row" context="mail"><p class="@(mail.Unread ? "unread" : "read")">@(mail.Starred ? "★" : "☆") mail @mail.Id</p></template>
+    </MailList>
+</main>
+
+@code {
+    public IReadOnlyList<InboxTests.LiveMail> Mails { get; set; } = null!;
+}

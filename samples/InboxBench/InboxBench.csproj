@@ -1,0 +1,22 @@
+<Project Sdk="NetWasm.Sdk">
+  <!-- The same inbox kept four ways, to measure what reactive items and lists cost and save: tests/e2e/inbox-speed.mjs
+       drives it, docs/speed.md has the results. The two ways that need SignalList are in only when NwUiVersion
+       is later than 0.23.0. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <NetWasmGarbageCollector>NetWasm</NetWasmGarbageCollector>
+    <NetWasmTypeNames>false</NetWasmTypeNames>
+    <RootNamespace>InboxBench</RootNamespace>
+    <DefineConstants Condition="'$(NwUiVersion)' != '0.23.0'">$(DefineConstants);SIGNAL_LIST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NwUi" Version="$(NwUiVersion)" />
+    <PackageReference Include="NwUi.Browser" Version="$(NwUiVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="index.html;app.mjs" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="..\VirtualReference.props" />
+</Project>

@@ -1,0 +1,30 @@
+@namespace NetWasm.UI.Contrib.Virtual.Tests
+@using LetterList = NetWasm.UI.Contrib.VirtualList<NetWasm.UI.Contrib.Virtual.Tests.PreviewInbox.Letter>
+<main>
+    <button id="read" @onclick="() => Letters[12].Unread = false">Read</button>
+    <button id="delete" @onclick="() => Letters.RemoveAt(12)">Delete</button>
+    <button id="arrive" @onclick="() => Letters.Insert(0, new Letter { Id = 5000 })">Arrive</button>
+    <LetterList Items="@(() => Letters)" Key="@(m => m.Id)" EstimatedSize="@(_ => 100)" Overscan="@(0)">
+        <template slot="Row" context="mail"><p class="@(mail.Unread ? "unread" : "read")">@(mail.Starred ? "★" : "☆") mail @mail.Id</p></template>
+    </LetterList>
+</main>
+
+@code {
+    [Reactive]
+    public partial class Letter
+    {
+        public partial int Id { get; set; }
+        [Reactive(true)] public partial bool Unread { get; set; }
+        public partial bool Starred { get; set; }
+    }
+
+    private SignalList<Letter> Letters { get; } = new();
+
+    partial void OnInit()
+    {
+        for (var i = 0; i < 1000; i++)
+        {
+            Letters.Add(new Letter { Id = i });
+        }
+    }
+}

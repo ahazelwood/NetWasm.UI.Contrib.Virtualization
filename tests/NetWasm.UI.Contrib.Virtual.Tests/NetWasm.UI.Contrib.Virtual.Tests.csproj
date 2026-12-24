@@ -3,7 +3,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsTestProject>true</IsTestProject>
+    <!-- Preview/: what NetWasm.UI has after 0.23.0 (SignalList, [Reactive] classes, edit models). -->
+    <DefaultItemExcludes Condition="'$(NwUiVersion)' == '0.23.0'">$(DefaultItemExcludes);Preview/**</DefaultItemExcludes>
   </PropertyGroup>
+  <ItemGroup Condition="'$(NwUiVersion)' != '0.23.0'">
+    <PackageReference Include="NwUi.Reactive.Models" Version="$(NwUiVersion)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.1.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
