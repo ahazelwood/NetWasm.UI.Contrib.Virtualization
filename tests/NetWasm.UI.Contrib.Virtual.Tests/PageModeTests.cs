@@ -134,6 +134,44 @@ public class PageModeTests
         Assert.Equal(ListTop + 10_200 - Window, r.WindowScrollTop);
     }
 
+    [Theory]
+    [InlineData(120, ListTop - 120)]
+    [InlineData(400, 0)]
+    public void Going_to_the_start_in_the_page_shows_it_below_what_covers_the_top_of_the_window(double covered, double expected)
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(1000, firstId: 100));
+        var (r, element, list) = RenderInPage(items);
+        using var renderer = r;
+        list.ScrollPaddingStart = covered;
+        ScrollPage(r, element, 5000);
+
+        list.AnchorMode = VirtualAnchorMode.Start;
+        list.ScrollToIndex(0);
+        Assert.Equal(expected, r.WindowScrollTop);
+        Assert.True(list.IsAtStart);
+
+        // Held there: new items at the top come into view.
+        items.Value = [.. Items(5), .. items.Value];
+        Assert.Equal(expected, r.WindowScrollTop);
+        Assert.Equal("item 0", Row(r, 0).Text);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(7)]
+    public void Going_to_an_item_near_the_start_in_the_page_shows_it_below_what_covers_the_top_of_the_window(int index)
+    {
+        var (r, element, list) = RenderInPage(new Signal<IReadOnlyList<Item>>(Items(1000)));
+        using var renderer = r;
+        list.ScrollPaddingStart = 180;
+        ScrollPage(r, element, 5000);
+
+        list.ScrollToIndex(index);
+
+        Assert.Equal(ListTop + (index * 100) - 180, r.WindowScrollTop);
+    }
+
     [Fact]
     public void The_user_scrolling_anywhere_on_the_page_ends_a_held_alignment()
     {

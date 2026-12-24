@@ -399,6 +399,9 @@ internal sealed class VirtualListCore : Component, INearEndOwner
         aligning = (KeyAt(index), align);
         heldKey = null;
         realigns = 0;
+
+        // The app moves the view now: what the user's hand did before doesn't take it from an edge it is held at.
+        userInput = false;
         AlignTo(index, align);
         Update();
     }
@@ -421,13 +424,16 @@ internal sealed class VirtualListCore : Component, INearEndOwner
 
     private bool AlignTo(int index, ScrollAlign align)
     {
-        // The first item at the start: the very top, so a header shows too.
+        // The first item at the start: the very top, so a header shows too. The last one at the end: the very end, so a
+        // footer shows too, unless that would push the item itself out of view.
         // Scroll padding narrows the view the item is aligned in, and moves it down by the padding at the start.
         // A table's header row, above its rows, takes its height from the view in the same way.
         var clear = Math.Max(1, Viewport - tableHeaderHeight - ScrollPaddingStart - ScrollPaddingEnd);
         var top = index == 0 && align == ScrollAlign.Start
-            ? StartTop
-            : Math.Max(StartTop, Math.Min(VirtualWindow.ScrollTopFor(sizes, index, clear, align) - ScrollPaddingStart, MaxScrollTop));
+            ? StartInView
+            : index == Count - 1 && align == ScrollAlign.End && footerHeight < clear
+            ? Math.Max(StartTop, MaxScrollTop)
+            : Math.Max(StartInView, Math.Min(VirtualWindow.ScrollTopFor(sizes, index, clear, align) - ScrollPaddingStart, MaxScrollTop));
         var moved = Math.Abs(top - scrollTop) > 0.01;
         if (moved)
         {
@@ -527,10 +533,6 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             _ = new Effect(() =>
             {
                 var next = items();
-                // Read here, tracked: a list that tracks its own reads (an observable list kept in a model, returned
-                // by a getter that reads nothing reactive) then updates the view when it changes in place. A plain
-                // list tracks nothing, so this costs it one call.
-                _ = next.Count;
                 Scheduler.Untracked(() => SetList(next));
             });
         }
@@ -754,6 +756,9 @@ internal sealed class VirtualListCore : Component, INearEndOwner
     // How far up the view can be: the list's header, or with ScrollsWithPage the top of the page (content above the
     // list may be in view, and a change to the list mustn't scroll it away).
     private double MinScrollTop => ScrollsWithPage ? -origin : StartTop;
+
+    // Where the view goes to show the start: in a page, below what covers the top of the window (ScrollPaddingStart).
+    private double StartInView => ScrollsWithPage ? Math.Max(MinScrollTop, StartTop - ScrollPaddingStart) : StartTop;
 
     private bool PinStart => (AnchorMode & VirtualAnchorMode.Start) != 0 && atStart;
 
@@ -1135,8 +1140,8 @@ internal sealed class VirtualListCore : Component, INearEndOwner
 
         if (PinStart && scrollTop > StartTop)
         {
-            WriteScroll(relative: false, StartTop);
-            scrollTop = StartTop;
+            WriteScroll(relative: false, StartInView);
+            scrollTop = StartInView;
         }
         else if (anchor is not null && !RestoreAnchor(anchor))
         {
@@ -2047,11 +2052,21 @@ internal sealed class ListSource<T> : ItemSource
         this.key = key;
         this.estimate = estimate;
         this.isHeader = isHeader;
+
+        // Read where Items is, tracked: a list that tracks its own reads (SignalList, kept in a model and returned by a
+        // getter that reads nothing reactive) then updates the view when it changes in place. A plain list tracks
+        // nothing, so this costs it one call.
+        Count = items.Count;
     }
 
-    public override int Count => items.Count;
+    /// <summary>
+    /// The count when the view took the list in. The list may change in place, and in an event handler the view follows
+    /// after the handler: until then its keys and sizes are those of the list from before, and so is this.
+    /// </summary>
+    public override int Count { get; }
 
-    public override object? ItemAt(int index) => items[index];
+    // Null for an item that has left the list since: the change is about to be taken in, before anything is drawn.
+    public override object? ItemAt(int index) => index < items.Count ? items[index] : null;
 
     public override object KeyAt(int index) =>
         key is not null ? key(items[index]) : (object?)items[index] ?? throw new InvalidOperationException("A null item needs a Key.");
@@ -2059,7 +2074,7 @@ internal sealed class ListSource<T> : ItemSource
     // An estimate often comes from data (a picture's width and height), so it can be anything. One that isn't a number
     // would make every offset after it none either, and one of 0 would let every item into the view at once.
     public override double EstimateAt(int index, double fallback) =>
-        estimate?.Invoke(items[index]) is { } size and > 0 and < double.PositiveInfinity ? size : fallback;
+        estimate is not null && index < items.Count && estimate(items[index]) is var size and > 0 and < double.PositiveInfinity ? size : fallback;
 
     public override bool IsHeaderAt(int index) => isHeader is not null && isHeader(items[index]);
 }
