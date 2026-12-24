@@ -44,15 +44,15 @@ NetWasm.UI.Contrib.SizeIndex.Set(int index, double size) -> double
 NetWasm.UI.Contrib.SizeIndex.SizeAt(int index) -> double
 NetWasm.UI.Contrib.SizeIndex.SizeIndex(int capacity = 16) -> void
 NetWasm.UI.Contrib.SizeIndex.Total.get -> double
-VirtualAnchorMode
-VirtualAnchorMode.End = 2 -> VirtualAnchorMode
-VirtualAnchorMode.None = 0 -> VirtualAnchorMode
-VirtualAnchorMode.Start = 1 -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualAnchorMode.End = 2 -> NetWasm.UI.Contrib.VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualAnchorMode.None = 0 -> NetWasm.UI.Contrib.VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualAnchorMode.Start = 1 -> NetWasm.UI.Contrib.VirtualAnchorMode
 NetWasm.UI.Contrib.VirtualLayout
 NetWasm.UI.Contrib.VirtualLayout.Feed = 0 -> NetWasm.UI.Contrib.VirtualLayout
 NetWasm.UI.Contrib.VirtualLayout.Table = 1 -> NetWasm.UI.Contrib.VirtualLayout
 NetWasm.UI.Contrib.VirtualList<T>
-NetWasm.UI.Contrib.VirtualList<T>.AnchorMode.get -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualList<T>.AnchorMode.get -> NetWasm.UI.Contrib.VirtualAnchorMode
 NetWasm.UI.Contrib.VirtualList<T>.AnchorMode.set -> void
 NetWasm.UI.Contrib.VirtualList<T>.Count.get -> int
 NetWasm.UI.Contrib.VirtualList<T>.DefaultSize.get -> double
@@ -184,7 +184,7 @@ NetWasm.UI.Contrib.VirtualGrid<T>.InitialViewport.get -> double
 NetWasm.UI.Contrib.VirtualGrid<T>.InitialViewport.set -> void
 NetWasm.UI.Contrib.VirtualGrid<T>.Overscan.get -> double
 NetWasm.UI.Contrib.VirtualGrid<T>.Overscan.set -> void
-NetWasm.UI.Contrib.VirtualGrid<T>.AnchorMode.get -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualGrid<T>.AnchorMode.get -> NetWasm.UI.Contrib.VirtualAnchorMode
 NetWasm.UI.Contrib.VirtualGrid<T>.AnchorMode.set -> void
 NetWasm.UI.Contrib.VirtualGrid<T>.ScrollsWithPage.get -> bool
 NetWasm.UI.Contrib.VirtualGrid<T>.ScrollsWithPage.set -> void
@@ -258,7 +258,7 @@ NetWasm.UI.Contrib.VirtualMasonry<T>.ContentHeight.get -> double
 NetWasm.UI.Contrib.VirtualMasonry<T>.NearEndLoader.get -> NetWasm.UI.Contrib.BoundedLoader?
 NetWasm.UI.Contrib.VirtualMasonry<T>.PlaceOf(int index) -> (int Lane, double Top)
 NetWasm.UI.Contrib.VirtualMasonry<T>.ScrollToIndex(int index) -> void
-NetWasm.UI.Contrib.VirtualMasonry<T>.AnchorMode.get -> VirtualAnchorMode
+NetWasm.UI.Contrib.VirtualMasonry<T>.AnchorMode.get -> NetWasm.UI.Contrib.VirtualAnchorMode
 NetWasm.UI.Contrib.VirtualMasonry<T>.AnchorMode.set -> void
 NetWasm.UI.Contrib.VirtualGrid<T>.FeedKeys.get -> bool
 NetWasm.UI.Contrib.VirtualGrid<T>.FeedKeys.set -> void
@@ -278,3 +278,11 @@ NetWasm.UI.Contrib.VirtualMasonry<T>.BeforeFeed.get -> NetWasm.UI.Element?
 NetWasm.UI.Contrib.VirtualMasonry<T>.BeforeFeed.set -> void
 NetWasm.UI.Contrib.VirtualMasonry<T>.AfterFeed.get -> NetWasm.UI.Element?
 NetWasm.UI.Contrib.VirtualMasonry<T>.AfterFeed.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.LoadError.get -> NetWasm.UI.Slot<NetWasm.UI.Contrib.BoundedLoader!>?
+NetWasm.UI.Contrib.VirtualGrid<T>.LoadError.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.MaxAttempts.get -> int
+NetWasm.UI.Contrib.VirtualGrid<T>.MaxAttempts.set -> void
+NetWasm.UI.Contrib.VirtualGrid<T>.RetryDelayMs.get -> int
+NetWasm.UI.Contrib.VirtualGrid<T>.RetryDelayMs.set -> void
+NetWasm.UI.Contrib.VirtualMasonry<T>.LoadError.get -> NetWasm.UI.Slot<NetWasm.UI.Contrib.BoundedLoader!>?
+NetWasm.UI.Contrib.VirtualMasonry<T>.LoadError.set -> void

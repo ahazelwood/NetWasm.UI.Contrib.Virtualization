@@ -51,9 +51,9 @@ public class VirtualListTests
         Assert.Equal(Enumerable.Range(0, 11), Indexes(r));
 
         var feed = Scroller(r);
-        Assert.Equal("feed", feed.GetAttribute("role"));
-        Assert.Equal("Posts", feed.GetAttribute("aria-label"));
-        Assert.Equal("false", feed.GetAttribute("aria-busy"));
+        Assert.Null(feed.GetAttribute("role"));
+        Assert.Equal("Posts", feed.Find("[role=feed]").GetAttribute("aria-label"));
+        Assert.Equal("false", feed.Find("[role=feed]").GetAttribute("aria-busy"));
         Assert.Contains("overflow-anchor:none", feed.GetAttribute("style"));
 
         var first = Row(r, 0);
@@ -299,12 +299,12 @@ public class VirtualListTests
         var feed = Scroller(r);
 
         Assert.Equal(1, calls);
-        Assert.Equal("true", feed.GetAttribute("aria-busy"));
+        Assert.Equal("true", feed.Find("[role=feed]").GetAttribute("aria-busy"));
         r.AdvanceTime(1000);
         r.AdvanceTime(2000);
         Assert.Equal(3, calls);
         Assert.Equal(LoadState.Failed, list!.NearEndLoader!.State);
-        Assert.Equal("false", feed.GetAttribute("aria-busy"));
+        Assert.Equal("false", feed.Find("[role=feed]").GetAttribute("aria-busy"));
 
         // Bounded: neither time nor scrolling calls it again.
         r.AdvanceTime(600_000);
@@ -396,7 +396,7 @@ public class VirtualListTests
         var placeholder = Row(r, 500);
         Assert.Equal("500", placeholder.Find(".skeleton").Text);
         Assert.Equal("height:80px", placeholder.GetAttribute("style"));
-        Assert.Equal("true", feed.GetAttribute("aria-busy"));
+        Assert.Equal("true", feed.Find("[role=feed]").GetAttribute("aria-busy"));
     }
 
     [Fact]
@@ -409,7 +409,7 @@ public class VirtualListTests
         r.AdvanceTime(10_000);
 
         Assert.Equal(2, calls);
-        Assert.Equal("false", Scroller(r).GetAttribute("aria-busy"));
+        Assert.Equal("false", r.Find("[role=feed]").GetAttribute("aria-busy"));
         Assert.Empty(r.FindAll("article"));
     }
 

@@ -35,6 +35,21 @@ public class LayoutOptionsTests
         r.FindAll("article[data-index]").Select(a => int.Parse(a.GetAttribute("data-index")!)).ToArray();
 
     [Fact]
+    public void The_first_row_keeps_its_place_when_rows_before_it_give_it_a_gap()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(1000));
+        var list = List(() => items.Value, l => l.Gap = 8);
+        using var r = TestRenderer.Render(list);
+        var scroller = r.Find("[data-virtual-list]");
+        r.SetRect(scroller, new Rect(0, 0, 400, 500));
+
+        items.Value = [.. Items(1010).Skip(1000), .. items.Value];
+
+        // Ten rows and the gaps after them: the last of those is the one above what was the first row.
+        Assert.Equal(10 * (100 + 8), scroller.ScrollTop);
+    }
+
+    [Fact]
     public void Gap_is_a_margin_before_every_row_but_the_first_and_counts_in_the_sizes()
     {
         var items = Items(100);

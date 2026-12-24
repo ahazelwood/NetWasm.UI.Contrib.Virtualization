@@ -37,7 +37,7 @@ internal sealed class FeedKeys
     /// The keydown listener on the feed. Ctrl+Home and Ctrl+End are taken from the page only when the app named where
     /// they go when the feed was built; otherwise they keep scrolling the page as they always do.
     /// </summary>
-    public Listener Listener(Func<int> focused, Func<int> count, Func<int, object> keyAt, Action<int> scrollTo, Element? before, Element? after)
+    public Listener Listener(Func<int> focused, Func<int> count, Func<int, object> keyAt, Action<int> reveal, Action keepScroll, Element? before, Element? after)
     {
         var keys = "PageDown PageUp" + (before is null ? string.Empty : " Ctrl+Home") + (after is null ? string.Empty : " Ctrl+End");
         return On("keydown", e =>
@@ -52,7 +52,8 @@ internal sealed class FeedKeys
                     var next = at + (e.Key == "PageDown" ? 1 : -1);
                     if (at >= 0 && next >= 0 && next < count())
                     {
-                        Focus(keyAt(next), next, scrollTo);
+                        reveal(next);
+                        Focus(keyAt(next), keepScroll);
                     }
 
                     break;
@@ -66,22 +67,24 @@ internal sealed class FeedKeys
         }, ListenerFlags.PreventDefaultKeys, keys);
     }
 
-    private void Focus(object key, int index, Action<int> scrollTo)
+    // The browser scrolls to what it focuses, by where that is before rows just added are measured. The list has put the
+    // article in view itself, and keeps it there as they are, so that is undone.
+    private void Focus(object key, Action keepScroll)
     {
         if (articles.TryGetValue(key, out var article))
         {
-            // On the page (in the window, or kept for focus): the browser brings it into view as it focuses it.
             article.Focus();
+            keepScroll();
             return;
         }
 
-        // Not rendered: jump to it, and focus it once the update that renders it has reached the page.
-        scrollTo(index);
+        // Not rendered yet: once the update that renders it has reached the page.
         Scheduler.AfterFlush(() =>
         {
             if (articles.TryGetValue(key, out var shown))
             {
                 shown.Focus();
+                keepScroll();
             }
         });
     }

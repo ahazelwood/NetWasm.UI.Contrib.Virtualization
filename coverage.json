@@ -1,0 +1,5 @@
+{
+  "dotnet": {
+    "NetWasm.UI.Contrib.Virtual": { "lines": 99.8, "branches": 96.6 }
+  }
+}

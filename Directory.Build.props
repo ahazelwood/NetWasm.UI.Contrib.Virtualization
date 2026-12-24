@@ -5,12 +5,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <!-- The NwUi, NwUi.Browser, NwUi.Testing and NwUi.Server versions this package is built and tested against.
          The package needs NetWasm.UI 0.23.0, the first release with resize observations that carry the rect,
-         ListenerFlags.ScrollPosition, Scheduler.AfterFlush and Element.ScrollTo/ScrollBy. Until it is released, the
-         version is a local build (tools/framework-packages.mjs makes it in artifacts/framework); after that, set 0.23.0
-         and delete FrameworkFeed below. -->
-    <NwUiVersion>0.23.0-local.g5d3d42f0.g220230ad</NwUiVersion>
-    <FrameworkFeed>$(MSBuildThisFileDirectory)artifacts/framework</FrameworkFeed>
-    <RestoreAdditionalProjectSources Condition="Exists('$(FrameworkFeed)')">$(RestoreAdditionalProjectSources);$(FrameworkFeed)</RestoreAdditionalProjectSources>
+         ListenerFlags.ScrollPosition, Scheduler.AfterFlush and Element.ScrollTo/ScrollBy. -->
+    <NwUiVersion>0.23.0</NwUiVersion>
   </PropertyGroup>
   <PropertyGroup>
     <VersionPrefix>0.1.0</VersionPrefix>

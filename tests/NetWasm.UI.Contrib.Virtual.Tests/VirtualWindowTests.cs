@@ -82,4 +82,7 @@ public class VirtualWindowTests
         Assert.Equal("[3..9]", a.ToString());
         Assert.Equal(7, a.Count);
     }
+
+    [Fact]
+    public void A_range_equals_no_other_kind_of_value() => Assert.False(new ItemRange(3, 9).Equals("[3..9]"));
 }

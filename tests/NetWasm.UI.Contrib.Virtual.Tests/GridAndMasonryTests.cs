@@ -197,7 +197,8 @@ public class GridAndMasonryTests
         Assert.Equal("1", tile.GetAttribute("data-lane"));
         Assert.Equal("5", tile.GetAttribute("aria-posinset"));
         Assert.Equal("30", tile.GetAttribute("aria-setsize"));
-        Assert.Equal("feed", Board(r).GetAttribute("role"));
+        Assert.Null(Board(r).GetAttribute("role"));
+        Assert.Equal("feed", r.Find("[data-masonry-content]").GetAttribute("role"));
         Assert.Equal(3, masonry.LaneCount);
         Assert.Equal(30, masonry.Count);
     }
@@ -420,11 +421,18 @@ public class GridAndMasonryTests
         using var r = TestRenderer.Render(masonry);
         r.SetRect(Board(r), new Rect(0, 0, 600, 500));
         r.SetRect(Tile(r, 0), new Rect(0, 0, 200, 300));
+        for (var y = 0; y < masonry.ContentHeight; y += 400)
+        {
+            r.Scroll(Board(r), 0, y);
+        }
 
         items.Value = Items(5);
 
         Assert.Equal(5, masonry.Count);
         Assert.Equal(new[] { 0, 1, 2, 3, 4 }, masonry.Rendered);
+
+        // Item 0 is still 300px tall, and in its lane.
+        Assert.Equal((0, 300.0), masonry.PlaceOf(3));
     }
 
     [Fact]
@@ -483,11 +491,12 @@ public class GridAndMasonryTests
 
         // New tiles by lane: 1000 and 1003 above item 0 in lane 0, 1001 (300px) across the top in lane 1.
         items.Value = [.. Items(4, firstId: 1000), .. items.Value];
-        const double laneWidth = 200, newAbove = 100 + 100;
+        // Every lane goes down as far as lane 1, which got the most.
+        const double laneWidth = 200, newAbove = 300;
         Assert.Equal(newAbove, Board(r).ScrollTop);
 
-        // Tile 1000 turns out 200px tall: item 0, which is being read, is 100px further down, and so is the view.
-        r.SetRect(Tile(r, 0), new Rect(0, 0, laneWidth, 200));
+        // Tile 1000 turns out 300px tall: item 0, which is being read, is 100px further down, and so is the view.
+        r.SetRect(Tile(r, 0), new Rect(0, 0, laneWidth, 300));
         Assert.Equal(newAbove + 100, Board(r).ScrollTop);
     }
 
@@ -546,7 +555,7 @@ public class GridAndMasonryTests
         // New tiles by lane: 1000 above item 0 in lane 0; 1001 (300px, across the view's top) in lane 1; 1002 in lane 2.
         items.Value = [.. Items(3, firstId: 1000), .. items.Value];
         const double laneWidth = 200;
-        Assert.Equal(100, Board(r).ScrollTop);
+        Assert.Equal(300, Board(r).ScrollTop);
 
         // All three new tiles measured in one update: 1000 250px, the others 50px. Item 0 is now at 250, and the view
         // with it; 1001, measured now and across the view's top, isn't what the user was reading.
@@ -585,5 +594,139 @@ public class GridAndMasonryTests
         // Four new items over three lanes: one lane grows twice as much as the others.
         items.Value = [.. Items(4, firstId: 2000), .. items.Value];
         Assert.Equal(masonry.PlaceOf(154).Top, Board(r).ScrollTop);
+    }
+
+    // Where each tile on screen is, from the top of the view, by its text.
+    private static Dictionary<string, double> OnScreen(TestRenderer r, VirtualMasonry<Item> masonry)
+    {
+        var at = new Dictionary<string, double>();
+        foreach (var index in masonry.Rendered)
+        {
+            var from = masonry.PlaceOf(index).Top - Board(r).ScrollTop;
+            if (from is > -100 and < 500)
+            {
+                at[Tile(r, index).Text] = Math.Round(from, 6);
+            }
+        }
+
+        return at;
+    }
+
+    private static void AssertStill(Dictionary<string, double> before, Dictionary<string, double> after) =>
+        Assert.All(before, tile => Assert.Equal(tile.Value, after[tile.Key]));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(10)]
+    public void Every_lane_stays_still_when_items_are_added_above_and_below(int batch)
+    {
+        // Found in the example: lanes get different amounts above the view, so holding one tile moved the other lanes.
+        var items = new Signal<IReadOnlyList<Item>>(Items(300));
+        var masonry = Masonry(() => items.Value, m => m.EstimatedSize = i => 100 + (i.Id % 4 * 37));
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 2000);
+        var before = OnScreen(r, masonry);
+        Assert.True(before.Count >= 9);
+
+        for (var round = 1; round <= 5; round++)
+        {
+            items.Value = [.. Items(batch, firstId: 1000 * round), .. items.Value, .. Items(batch, firstId: 500 + (1000 * round))];
+            AssertStill(before, OnScreen(r, masonry));
+        }
+
+        // The difference is above the first tiles, and never more than a tile.
+        var starts = Enumerable.Range(0, masonry.Count).Select(masonry.PlaceOf).GroupBy(p => p.Lane).Select(g => g.Min(p => p.Top)).ToList();
+        Assert.Equal(0, starts.Min());
+        Assert.InRange(starts.Max(), 0, 100 + (3 * 37));
+
+        // A jump shows another place: the lanes start level again.
+        masonry.ScrollToIndex(0);
+        Assert.All(Enumerable.Range(0, 3).Select(l => Enumerable.Range(0, masonry.Count).Select(masonry.PlaceOf).First(p => p.Lane == l)), p => Assert.Equal(0, p.Top));
+    }
+
+    [Fact]
+    public void Every_lane_stays_still_when_a_tile_above_the_view_in_one_of_them_settles()
+    {
+        var items = Items(60);
+        var masonry = Masonry(() => items, m => m.Overscan = 300);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 1000);
+        var before = OnScreen(r, masonry);
+
+        r.SetRect(Tile(r, 24), new Rect(0, -200, 200, 180));
+        AssertStill(before, OnScreen(r, masonry));
+        r.SetRect(Tile(r, 25), new Rect(200, -200, 200, 30));
+        AssertStill(before, OnScreen(r, masonry));
+    }
+
+    [Fact]
+    public void Every_lane_stays_still_when_items_go_in_between_those_in_view()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(60));
+        var masonry = Masonry(() => items.Value);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 1000);
+        var before = OnScreen(r, masonry);
+
+        // After item 30, the first at the view's top, and before 31 and 32, which are level with it in the other lanes.
+        items.Value = [.. items.Value.Take(31), .. Items(1, firstId: 900), .. items.Value.Skip(31)];
+
+        var after = OnScreen(r, masonry);
+        Assert.Equal(before["tile 30"], after["tile 30"]);
+        Assert.Equal(before["tile 31"], after["tile 31"]);
+        Assert.Equal(before["tile 32"], after["tile 32"]);
+    }
+
+    [Fact]
+    public void The_other_lanes_stay_still_when_the_tile_being_read_leaves_the_list()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(60));
+        var masonry = Masonry(() => items.Value);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        r.Scroll(Board(r), 0, 1000);
+        var before = OnScreen(r, masonry);
+
+        items.Value = [.. Items(3, firstId: 900), .. items.Value.Where(i => i.Id != 30)];
+
+        var after = OnScreen(r, masonry);
+        Assert.Equal(before["tile 31"], after["tile 31"]);
+        Assert.Equal(before["tile 32"], after["tile 32"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Masonry_corrections_of_less_than_a_pixel_add_up_however_the_browser_rounds_them(bool jumped)
+    {
+        var items = Items(300);
+        var masonry = Masonry(() => items, m => m.Overscan = 400);
+        using var r = TestRenderer.Render(masonry);
+        r.SetRect(Board(r), new Rect(0, 0, 600, 500));
+        if (jumped)
+        {
+            masonry.ScrollToIndex(150);
+        }
+
+        r.Scroll(Board(r), 0, 5000);
+
+        // Three tiles above the view in lane 0, each 0.4px taller than estimated. A browser rounds the position it is
+        // sent to, and says so in a scroll event when that moved it.
+        foreach (var index in new[] { 141, 144, 147 })
+        {
+            var before = Math.Round(Board(r).ScrollTop);
+            r.SetRect(Tile(r, index), new Rect(0, 0, 200, 100.4));
+            if (Math.Round(Board(r).ScrollTop) != before)
+            {
+                r.Scroll(Board(r), 0, Math.Round(Board(r).ScrollTop));
+            }
+        }
+
+        // 1.2px in all; rounded one by one they would come to nothing.
+        Assert.Equal(5001, Math.Round(Board(r).ScrollTop));
     }
 }

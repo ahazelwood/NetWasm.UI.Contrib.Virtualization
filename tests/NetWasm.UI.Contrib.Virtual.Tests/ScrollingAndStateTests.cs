@@ -309,7 +309,10 @@ public class ScrollingAndStateTests
         });
 
         Assert.Equal(1000 * 100 - (7 * 50), list.Sizes.Total);
-        Assert.Single(ranges);
-        Assert.Equal(new ItemRange(0, 10), ranges[0]);
+        Assert.Equal(new ItemRange(0, 8), Assert.Single(ranges));
+
+        // The rest of the overscan just after: rows added while a browser measures aren't measured before it paints.
+        r.AdvanceTime(1);
+        Assert.Equal(new[] { new ItemRange(0, 8), new ItemRange(0, 10) }, ranges);
     }
 }

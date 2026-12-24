@@ -170,7 +170,23 @@ public sealed class VirtualMasonry<T> : Component
     public Func<CancellationToken, Task>? OnNearEnd
     {
         get => core.OnNearEnd;
-        set => core.OnNearEnd = value;
+        set
+        {
+            core.OnNearEnd = value;
+
+            // Made only here: an app that never sets this doesn't ship the loader.
+            core.NearEnd = value is null ? null : new NearEndLoads(core);
+        }
+    }
+
+    /// <summary>
+    /// Shown after the items when <see cref="OnNearEnd"/> failed every attempt; it gets the loader, whose
+    /// <see cref="BoundedLoader.Retry"/> starts over. A default row in English with a Retry button when not set.
+    /// </summary>
+    public Slot<BoundedLoader>? LoadError
+    {
+        get => core.LoadError;
+        set => core.LoadError = value;
     }
 
     /// <summary>How close to the end, in pixels, <see cref="OnNearEnd"/> is called.</summary>

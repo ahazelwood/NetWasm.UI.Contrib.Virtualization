@@ -286,6 +286,128 @@ public class FeedKeysTests
     }
 
     [Fact]
+    public void An_article_in_view_that_takes_focus_stays_put_while_items_above_it_grow()
+    {
+        using var r = TestRenderer.Render(List(Items(1000)));
+        var feed = r.Find("[data-virtual-list]");
+        r.SetRect(feed, new Rect(0, 0, 400, 500));
+        r.Scroll(feed, 0, 1000);
+        r.Focus(Article(r, 12));
+
+        Press(r, "PageDown");
+        Assert.Equal("13", FocusedIndex(r));
+        Assert.Equal(1000, feed.ScrollTop);
+
+        // A picture loads in the article above, which is in view too: 300px that would push the focused one out.
+        r.SetRect(Article(r, 11), new Rect(0, 100, 400, 400));
+        Assert.Equal(1300, feed.ScrollTop);
+
+        // The user scrolls on: from then on it is the top of the view that stays.
+        r.Dispatch(feed, new DomEvent("wheel"));
+        r.SetRect(Article(r, 14), new Rect(0, 400, 400, 400));
+        Assert.Equal(1300, feed.ScrollTop);
+    }
+
+    [Theory]
+    [InlineData("PageDown", 14, 15, 1500)]
+    [InlineData("PageUp", 11, 10, 1000)]
+    public void An_article_not_wholly_in_view_goes_to_the_start_and_is_held_there(string key, int from, int to, double top)
+    {
+        using var r = TestRenderer.Render(List(Items(1000)));
+        var feed = r.Find("[data-virtual-list]");
+        r.SetRect(feed, new Rect(0, 0, 400, 500));
+        r.Scroll(feed, 0, 1050);
+        r.Focus(Article(r, from));
+
+        Press(r, key);
+
+        Assert.Equal(Format(to), FocusedIndex(r));
+        Assert.Equal(top, feed.ScrollTop);
+    }
+
+    [Fact]
+    public void In_a_feed_that_scrolls_with_the_page_moving_focus_to_an_article_in_view_leaves_the_page_where_it_is()
+    {
+        using var r = TestRenderer.Render(List(Items(1000), l => l.ScrollsWithPage = true));
+        var feed = r.Find("[data-virtual-list]");
+        r.SetRect(feed, new Rect(0, 0, 400, 100_000));
+
+        // Before the page's first scroll event its position isn't known: moving focus doesn't move it.
+        r.Focus(Article(r, 0));
+        Press(r, "PageDown");
+        Assert.Equal("1", FocusedIndex(r));
+        Assert.Equal(0, r.WindowScrollTop);
+
+        r.SetRect(feed, new Rect(0, -1000, 400, 100_000));
+        r.ScrollWindow(0, 1000, 500);
+        r.Focus(Article(r, 12));
+        Press(r, "PageDown");
+        Assert.Equal("13", FocusedIndex(r));
+        Assert.Equal(1000, r.WindowScrollTop);
+
+        // One further down goes to the start. That it is then held is for the browser check: this host sends the window
+        // its events last, also those listened for in the capture phase, so here the key lets the article go again.
+        r.Focus(Article(r, 14));
+        Press(r, "PageDown");
+        Assert.Equal("15", FocusedIndex(r));
+        Assert.Equal(1500, r.WindowScrollTop);
+    }
+
+    [Fact]
+    public void A_grids_item_that_takes_focus_is_held_with_its_line()
+    {
+        var items = Items(1000);
+        using var r = TestRenderer.Render(new VirtualGrid<Item>
+        {
+            Items = () => items,
+            Key = i => i.Id,
+            Columns = 4,
+            EstimatedLineSize = 100,
+            Overscan = 0,
+        });
+        var scroller = r.Find("[data-virtual-list]");
+        r.SetRect(scroller, new Rect(0, 0, 400, 500));
+        r.Scroll(scroller, 0, 1000);
+        r.Focus(Article(r, 47));
+
+        // From the end of line 11 to the start of line 12; then line 11 grows.
+        Press(r, "PageDown");
+        Assert.Equal("48", FocusedIndex(r));
+        r.SetRect(Article(r, 44).Parent!.Parent!, new Rect(0, 100, 400, 250));
+
+        Assert.Equal(1150, scroller.ScrollTop);
+    }
+
+    [Fact]
+    public void A_masonrys_tile_that_takes_focus_is_held_and_one_not_wholly_in_view_goes_to_the_start()
+    {
+        var items = Items(1000);
+        using var r = TestRenderer.Render(new VirtualMasonry<Item>
+        {
+            Items = () => items,
+            Key = i => i.Id,
+            Lanes = 3,
+            InitialWidth = 600,
+            InitialViewport = 500,
+            DefaultSize = 100,
+            Overscan = 0,
+        });
+        var board = r.Find("[data-virtual-masonry]");
+        r.SetRect(board, new Rect(0, 0, 600, 500));
+        r.Scroll(board, 0, 1050);
+        r.Focus(Article(r, 40));
+
+        Press(r, "PageDown");
+        Assert.Equal("41", FocusedIndex(r));
+        Assert.Equal(1050, board.ScrollTop);
+
+        r.Focus(Article(r, 44));
+        Press(r, "PageDown");
+        Assert.Equal("45", FocusedIndex(r));
+        Assert.Equal(1500, board.ScrollTop);
+    }
+
+    [Fact]
     public void A_table_has_no_feed_keys()
     {
         var items = Items(100);

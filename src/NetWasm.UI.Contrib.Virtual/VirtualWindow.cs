@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace NetWasm.UI.Contrib;
 
@@ -29,7 +30,10 @@ public readonly struct ItemRange : IEquatable<ItemRange>
 
     public override int GetHashCode() => (First * 397) ^ Last;
 
-    public override string ToString() => IsEmpty ? "[]" : $"[{First}..{Last}]";
+    // Not an interpolated string: that brings in the formatting of every kind of number.
+    public override string ToString() => IsEmpty
+        ? "[]"
+        : "[" + First.ToString(CultureInfo.InvariantCulture) + ".." + Last.ToString(CultureInfo.InvariantCulture) + "]";
 
     public static bool operator ==(ItemRange left, ItemRange right) => left.Equals(right);
 

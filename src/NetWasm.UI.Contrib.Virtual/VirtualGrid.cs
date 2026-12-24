@@ -24,6 +24,8 @@ public sealed class VirtualGrid<T> : Component
     private readonly Signal<int> itemCount = new(0);
     private VirtualList<GridLine>? list;
     private VirtualAnchorMode anchorMode;
+    private Func<CancellationToken, Task>? onNearEnd;
+    private Action<VirtualList<GridLine>>? connectNearEnd;
 
     /// <summary>The items (read in a tracked scope: a new list updates the view).</summary>
     public Func<IReadOnlyList<T>>? Items { get; set; }
@@ -96,15 +98,44 @@ public sealed class VirtualGrid<T> : Component
     // The feed's keys, unless turned off, and the item that has focus or holds it (-1 for none).
     private FeedKeys? feedKeys;
     private int focusedItem = -1;
+    private object? focusedKey;
+
+    // The cell to focus once it is rendered again: it had focus, and its item moved to another place in the grid.
+    private int refocus = -1;
+
+    // The items the lines were made from.
+    private IReadOnlyList<T> shown = Array.Empty<T>();
 
     /// <summary>Called when the end comes within <see cref="NearEndThreshold"/> pixels, to load more.</summary>
-    public Func<CancellationToken, Task>? OnNearEnd { get; set; }
+    public Func<CancellationToken, Task>? OnNearEnd
+    {
+        get => onNearEnd;
+        set
+        {
+            onNearEnd = value;
+
+            // The list's setter is reached only from here: an app that never sets this doesn't ship the loader.
+            connectNearEnd = value is null ? null : lines => lines.OnNearEnd = value;
+        }
+    }
 
     /// <summary>How close to the end, in pixels, <see cref="OnNearEnd"/> is called.</summary>
     public double NearEndThreshold { get; set; } = 800;
 
     /// <summary>False once there is nothing more to load.</summary>
     public Func<bool>? HasMore { get; set; }
+
+    /// <summary>The most attempts for one load, the first included.</summary>
+    public int MaxAttempts { get; set; } = 3;
+
+    /// <summary>The delay before the first retry of a failed load; each later one doubles it.</summary>
+    public int RetryDelayMs { get; set; } = 500;
+
+    /// <summary>
+    /// Shown after the lines when <see cref="OnNearEnd"/> failed every attempt; it gets the loader, whose
+    /// <see cref="BoundedLoader.Retry"/> starts over. A default row in English with a Retry button when not set.
+    /// </summary>
+    public Slot<BoundedLoader>? LoadError { get; set; }
 
     /// <summary>Content before the first line, inside the scroller.</summary>
     public Slot? Header { get; set; }
@@ -164,7 +195,9 @@ public sealed class VirtualGrid<T> : Component
             ItemElement = "div",
             PlainRows = true,
             Label = Label,
-            OnNearEnd = OnNearEnd,
+            MaxAttempts = MaxAttempts,
+            RetryDelayMs = RetryDelayMs,
+            LoadError = LoadError,
             NearEndThreshold = NearEndThreshold,
             HasMore = HasMore,
             Header = Header,
@@ -175,6 +208,8 @@ public sealed class VirtualGrid<T> : Component
             // Its lines aren't articles: the grid's items are, and the grid has their keys.
             FeedKeys = false,
         };
+        lines.Locate = Locate;
+        connectNearEnd?.Invoke(lines);
 
         // The holder sits between the box the page gives the grid and the scroller: it takes the box's height, so a
         // scroller sized "height:100%" (as a list on its own would be) is sized by the page and doesn't grow to all
@@ -187,7 +222,8 @@ public sealed class VirtualGrid<T> : Component
                     () => focusedItem,
                     () => itemCount.Peek(),
                     index => index,
-                    index => ScrollToIndex(index),
+                    index => lines.Reveal(index / columns.Peek()),
+                    lines.KeepScroll,
                     BeforeFeed,
                     AfterFeed)
                 : Spread(),
@@ -238,6 +274,8 @@ public sealed class VirtualGrid<T> : Component
     {
         var n = Math.Max(1, columnCount);
         itemCount.Value = items.Count;
+        shown = items;
+        FollowFocus(n);
         var lines = new GridLine[(items.Count + n - 1) / n];
         for (var i = 0; i < lines.Length; i++)
         {
@@ -254,9 +292,71 @@ public sealed class VirtualGrid<T> : Component
         return lines;
     }
 
+    // One pass over the items however many keys are looked for: the first key, in their order, that is still there.
+    private (int Which, int Row) Locate((object Key, double Shift)[] candidates)
+    {
+        var order = new Dictionary<object, int>(candidates.Length);
+        for (var i = 0; i < candidates.Length; i++)
+        {
+            order.TryAdd(candidates[i].Key, i);
+        }
+
+        int which = -1, row = -1;
+        for (var i = 0; i < shown.Count && which != 0; i++)
+        {
+            if (order.TryGetValue(KeyOf(shown[i]), out var at) && (which < 0 || at < which))
+            {
+                which = at;
+                row = i / Math.Max(1, columns.Peek());
+            }
+        }
+
+        return (which, row);
+    }
+
+    // A line whose items change is a new row, so a cell in it that had focus would lose it: when the item is still in
+    // the grid, its new cell takes the focus once it is on the page.
+    private void FollowFocus(int columnCount)
+    {
+        if (focusedItem < 0 || list is null)
+        {
+            return;
+        }
+
+        var at = 0;
+        while (at < shown.Count && !Equals(KeyOf(shown[at]), focusedKey))
+        {
+            at++;
+        }
+
+        if (at == shown.Count)
+        {
+            focusedItem = -1;
+            list.MoveFocusTo(null);
+            return;
+        }
+
+        focusedItem = refocus = at;
+        list.MoveFocusTo(KeyOf(shown[at - (at % columnCount)]));
+
+        // A line that stayed as it was isn't rendered again: its cell still has the focus.
+        Scheduler.AfterFlush(() => refocus = -1);
+    }
+
+    private void Refocus(Element cell)
+    {
+        refocus = -1;
+        Scheduler.AfterFlush(() =>
+        {
+            // Focusing scrolls the cell into view, which would take the user from what they are reading.
+            cell.Focus();
+            list?.KeepScroll();
+        });
+    }
+
     private string LineStyle() =>
         "display:grid;grid-template-columns:repeat(" + columns.Value.ToString(CultureInfo.InvariantCulture) + ",minmax(0,1fr))"
-        + (Gap > 0 ? ";column-gap:" + Gap.ToString("0.###", CultureInfo.InvariantCulture) + "px" : string.Empty);
+        + (Gap > 0 ? ";column-gap:" + Css.Px(Gap) : string.Empty);
 
     private string SetSize() =>
         HasMore?.Invoke() ?? OnNearEnd is not null ? "-1" : itemCount.Value.ToString(CultureInfo.InvariantCulture);
@@ -274,9 +374,18 @@ public sealed class VirtualGrid<T> : Component
                 Attr("data-index", index.ToString(CultureInfo.InvariantCulture)),
                 Attr("aria-posinset", (index + 1).ToString(CultureInfo.InvariantCulture)),
                 Attr("aria-setsize", SetSize),
-                On("focusin", () => focusedItem = index),
+                On("focusin", () =>
+                {
+                    focusedItem = index;
+                    focusedKey = KeyOf(item);
+                }),
                 Cell is { } cell ? cell.With(item) : Text(item?.ToString() ?? string.Empty));
             feedKeys?.Rendered(index, article);
+            if (index == refocus)
+            {
+                Refocus(article);
+            }
+
             cells[j] = article;
         }
 

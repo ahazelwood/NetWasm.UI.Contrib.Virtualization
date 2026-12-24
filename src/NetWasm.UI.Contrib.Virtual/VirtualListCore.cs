@@ -14,7 +14,7 @@ namespace NetWasm.UI.Contrib;
 /// The logic of <see cref="VirtualList{T}"/>, over items as objects: one copy of it serves every item type (generic code
 /// is compiled once per type argument), and <see cref="VirtualList{T}"/> only converts.
 /// </summary>
-internal sealed class VirtualListCore : Component
+internal sealed class VirtualListCore : Component, INearEndOwner
 {
     // A row kept for its focus while it is out of the window: in the document (focus and the accessibility tree keep it)
     // but clipped to nothing at the start of the content, the usual visually-hidden box. It takes no room and adds no
@@ -25,19 +25,20 @@ internal sealed class VirtualListCore : Component
     // How close to an edge, in pixels, still counts as being at it (scroll positions are fractional).
     private const double EdgeSlack = 2;
 
+    // Two roundings of half a pixel: a scroll event nearer than this to the position asked for is that scroll, rounded.
+    private const double MaxRounding = 1;
+
     private readonly SizeIndex sizes = new();
     private readonly Dictionary<object, int> indexOf = new();
     private readonly Dictionary<object, Measure> measured = new();
     private readonly Signal<ItemRange> window = new(ItemRange.Empty);
-    private readonly Signal<double> topSpace = new(0);
-    private readonly Signal<double> bottomSpace = new(0);
+    private readonly Signal<Length> topSpace = new(new Length(0));
+    private readonly Signal<Length> bottomSpace = new(new Length(0));
     private readonly Signal<int> version = new(0);
     private readonly Signal<IReadOnlyList<Entry>> rows = new(Array.Empty<Entry>());
 
     private object[] keys = Array.Empty<object>();
     private ItemSource list = ItemSource.Empty;
-
-
 
     private Element? scroller;
     // Where the view's top is, from the top of the first row (negative while a header, or in page mode the content
@@ -46,6 +47,9 @@ internal sealed class VirtualListCore : Component
     private double scrollTop;
     private double origin;
     private double headerHeight;
+
+    // With the page as the scroller: the list's own top border and padding, between its edge and its first content.
+    private double? topInset;
     private double footerHeight;
     private double pageTop;
     private bool pageScrolled;
@@ -62,10 +66,30 @@ internal sealed class VirtualListCore : Component
     // the page, or under a header) would grow downwards and push it away.
     private object? heldKey;
 
+    // For a grid, the item being read in the held row: its line's other items may move to another line than it does.
+    private object? heldItem;
+
     // Scroll writes wait for the spacers and rows they depend on: sent before them, a scroll past the old end would be
     // cut short by the browser. Update bumps the version after setting those, so the effect that sends these runs after
     // theirs in the same flush.
-    private readonly List<(bool Relative, double Y)> scrollWrites = new();
+
+    // One scroll for all of an update's.
+    private bool scrollPending;
+    private bool scrollRelative;
+    private double scrollBy;
+
+    // The position last asked for, in the scroller's coordinates, or the browser's own when the user moved it. A browser
+    // rounds every scroll to whole device pixels, and rows report their sizes one at a time, each with its own
+    // correction: worked out from here, the roundings of a screenful of rows don't add up to a visible move.
+    private double asked;
+    private bool scrollSent;
+
+    // The browser's position may be ahead of the one known here, so only a scroll relative to it is right.
+    private bool userScrolling;
+
+    // The part of a relative scroll still to be made: those go out in whole pixels.
+    private double carry;
+    private double tableHeaderHeight;
     private readonly Signal<int> scrollVersion = new(0);
 
     // After ScrollToIndex: the item and alignment asked for, applied again as sizes around it arrive, since the first
@@ -87,6 +111,7 @@ internal sealed class VirtualListCore : Component
 
     // Measurements arrive one row at a time: the window is worked out once they are all in, once per update.
     private bool updateQueued;
+    private bool restQueued;
     private bool disposed;
     private Action? runQueuedUpdate;
 
@@ -94,8 +119,10 @@ internal sealed class VirtualListCore : Component
     // that lands in the list outside any row lets the kept row go.
     private bool rowTookFocus;
 
-
     private bool restorePending;
+
+    // Paged items with a Key: the view was sent to where the saved item used to be, and its page is loading.
+    private bool restoreGuessed;
 
     /// <summary>The items, for a list held in memory (read in a tracked scope: a new list updates the view).</summary>
     public Func<ItemSource>? Items { get; set; }
@@ -202,6 +229,26 @@ internal sealed class VirtualListCore : Component
 
     // For VirtualGrid: a row is a line of items, each its own article, so the row itself is only layout.
     internal bool PlainRows { get; set; }
+
+    // For VirtualGrid, whose items move to other rows: which of these item keys is the first one still there, and the
+    // row it is in now (-1 for none).
+    internal Func<(object Key, double Shift)[], (int Which, int Row)>? Locate { get; set; }
+
+    // For VirtualGrid: the row that holds focus, when its item moved to another one.
+    internal void MoveFocusTo(object? rowKey) => focusedKey = rowKey;
+
+    // Puts the view back where it is meant to be, after focusing an element scrolled it.
+    internal void KeepScroll()
+    {
+        // Where a page is scrolled to isn't known before its first scroll event, so there is nowhere to put it back to.
+        if (ScrollsWithPage && !pageScrolled && !scrollSent)
+        {
+            return;
+        }
+
+        WriteScroll(relative: false, scrollTop);
+        scrollVersion.Value++;
+    }
 
     // The item at the top of the view.
     internal int TopIndex => sizes.Count == 0 ? -1 : sizes.IndexAt(Math.Max(0, scrollTop));
@@ -334,7 +381,7 @@ internal sealed class VirtualListCore : Component
             }
         }
 
-        return new VirtualListState(topKey, topOffset, sizesNow);
+        return new VirtualListState(topKey, topOffset, topKey is null ? -1 : IndexOfKey(topKey), sizesNow);
     }
 
     /// <summary>Scrolls so that item <paramref name="index"/> is at the start, center or end of the view.</summary>
@@ -356,11 +403,28 @@ internal sealed class VirtualListCore : Component
         Update();
     }
 
+    // For the feed's keys: an item that is in view stays where it is, and one that isn't, or not all of it, goes to the
+    // start. Either way later layouts keep it there, until the user's next input.
+    internal void Reveal(int index)
+    {
+        var top = TopOf(index);
+        if (top >= scrollTop + ScrollPaddingStart && sizes.OffsetOf(index) + sizes.SizeAt(index) <= scrollTop + Viewport - ScrollPaddingEnd)
+        {
+            aligning = null;
+            heldKey = KeyAt(index);
+            heldItem = null;
+            return;
+        }
+
+        ScrollToIndex(index);
+    }
+
     private bool AlignTo(int index, ScrollAlign align)
     {
         // The first item at the start: the very top, so a header shows too.
         // Scroll padding narrows the view the item is aligned in, and moves it down by the padding at the start.
-        var clear = Math.Max(1, Viewport - ScrollPaddingStart - ScrollPaddingEnd);
+        // A table's header row, above its rows, takes its height from the view in the same way.
+        var clear = Math.Max(1, Viewport - tableHeaderHeight - ScrollPaddingStart - ScrollPaddingEnd);
         var top = index == 0 && align == ScrollAlign.Start
             ? StartTop
             : Math.Max(StartTop, Math.Min(VirtualWindow.ScrollTopFor(sizes, index, clear, align) - ScrollPaddingStart, MaxScrollTop));
@@ -471,22 +535,36 @@ internal sealed class VirtualListCore : Component
             });
         }
 
+        // Before the rows, which the feed below builds as it is made: each tells the keys it is there.
+        if (FeedKeys && !table && !PlainRows)
+        {
+            feedKeys = new();
+        }
+
         var spacerTag = SpacerElement ?? (table ? "tr" : "div");
         var content = new Content[]
         {
-            topSpacer = El(spacerTag, Attr("data-spacer", "top"), Attr("aria-hidden", "true"), Style(() => SpacerStyle(topSpace.Value))),
+            topSpacer = El(spacerTag, Attr("data-spacer", "top"), Attr("aria-hidden", "true"), Style(() => SpacerStyle(topSpace.Value.Px))),
             Groups is { } groups ? groups.Render() : Spread(),
             new For<Entry, object>(() => rows.Value, e => e.Key, RenderRow),
-            El(spacerTag, Attr("data-spacer", "bottom"), Attr("aria-hidden", "true"), Style(() => SpacerStyle(bottomSpace.Value))),
+            El(spacerTag, Attr("data-spacer", "bottom"), Attr("aria-hidden", "true"), Style(() => SpacerStyle(bottomSpace.Value.Px))),
         };
 
         Content body = table
             ? El(
                 "table",
                 Attr("aria-rowcount", () => { _ = version.Value; return Format(Count + (TableHeader is null ? 0 : 1)); }),
-                TableHeader is { } header ? El("thead", header) : Spread(),
+                TableHeader is { } header ? TableHeaderElement(header) : Spread(),
                 El("tbody", content))
-            : Spread(content);
+            : Div(
+
+                // Only articles belong in a feed, so the header, the footer and the error row stay outside it. The
+                // element makes no box: the rows are laid out, and stick, as children of the scroller.
+                Attr("role", "feed"),
+                Attr("aria-busy", Busy),
+                Label is { } name ? Attr("aria-label", name) : Spread(),
+                Style("display:contents"),
+                Spread(content));
 
         // The browser's own scroll anchoring would move the view a second time for what this list already corrects.
         var element = scroller = Div(
@@ -497,9 +575,7 @@ internal sealed class VirtualListCore : Component
                 : Horizontal ? "overflow-x:auto;overflow-anchor:none;position:relative;display:flex;flex-direction:row"
                 : "overflow-y:auto;overflow-anchor:none;position:relative"),
             Attr("data-virtual-list", string.Empty),
-            table ? Spread() : Attr("role", "feed"),
-            Attr("aria-busy", () => Paged?.Busy == true || NearEnd?.Busy == true ? "true" : "false"),
-            Label is { } label ? Attr("aria-label", label) : Spread(),
+            table ? TableScroller() : Spread(),
             ScrollsWithPage ? Spread() : On("scroll", OnScroll, ListenerFlags.Passive | ListenerFlags.ScrollPosition),
 
             // The user's hand on the list (wheel, touch, keys, the scrollbar): an alignment held since a jump ends, and a
@@ -513,12 +589,13 @@ internal sealed class VirtualListCore : Component
             // Which row has focus: each row says so on focusin (it hears the event first); focus anywhere else in the
             // list, or out of it, lets a row kept for its focus go.
             On("focusin", ListFocusIn),
-            FeedKeys && !table && !PlainRows
-                ? (feedKeys = new()).Listener(
+            feedKeys is not null
+                ? feedKeys.Listener(
                     () => focusedKey is { } focused ? IndexOfKey(focused) : -1,
                     () => Count,
                     KeyAt,
-                    index => ScrollToIndex(index),
+                    Reveal,
+                    KeepScroll,
                     BeforeFeed,
                     AfterFeed)
                 : Spread(),
@@ -530,7 +607,7 @@ internal sealed class VirtualListCore : Component
                     Update();
                 }
             }),
-            Header is { } before ? HeaderElement(before) : Spread(),
+            Header is { } before ? headerBox = HeaderElement(before) : Spread(),
             body,
             Footer is { } after ? FooterElement(after) : Spread(),
             When(IsEmpty, () => Div(Attr("data-empty", string.Empty), EmptyContent is { } empty ? empty : Spread())),
@@ -548,7 +625,9 @@ internal sealed class VirtualListCore : Component
             OnWindow("resize", OnScroll, ListenerFlags.Passive | ListenerFlags.ScrollPosition);
             OnWindow("wheel", _ => UserScrolls(), ListenerFlags.Passive);
             OnWindow("touchstart", _ => UserScrolls(), ListenerFlags.Passive);
-            OnWindow("keydown", _ => UserScrolls(), ListenerFlags.Passive);
+
+            // Before the feed's own keys, which hold the article they move to: after them, this would let it go again.
+            OnWindow("keydown", _ => UserScrolls(), ListenerFlags.Passive | ListenerFlags.Capture);
             OnWindow("pointerdown", _ => UserScrolls(), ListenerFlags.Passive);
 
             // The list's own size is its content's: only its place on the page matters here, and only until the page's
@@ -557,12 +636,18 @@ internal sealed class VirtualListCore : Component
             // list's place worked out from it would be off by as much, and the window would flip between two places.
             OnResize(element, rect =>
             {
+                if (topInset is null && (headerBox ?? topSpacer)!.GetRect() is { Width: > 0 } start)
+                {
+                    // Only once it is laid out: a hidden list has no places to compare.
+                    topInset = Math.Max(0, start.Y - element.GetRect().Y);
+                }
+
                 if (pageScrolled)
                 {
                     return;
                 }
 
-                var next = pageTop + rect.Y + headerHeight;
+                var next = pageTop + rect.Y + (topInset ?? 0) + headerHeight;
                 if (Math.Abs(next - origin) > 0.5)
                 {
                     scrollTop -= next - origin;
@@ -613,6 +698,19 @@ internal sealed class VirtualListCore : Component
         return element;
     }
 
+    private string Busy() => Paged?.Busy == true || NearEnd?.Busy == true ? "true" : "false";
+
+    // A table's rows don't take focus, so its scroller does: without that, some browsers give the keyboard no way to
+    // scroll it.
+    private Content TableScroller() => Spread(
+        Attr("aria-busy", Busy),
+        Label is { } label ? Spread(Attr("role", "region"), Attr("aria-label", label)) : Spread(),
+        ScrollsWithPage ? Spread() : Attr("tabindex", "0"));
+
+    double INearEndOwner.RemainingBelow => sizes.Total - (scrollTop + Viewport);
+
+    void INearEndOwner.AfterLoad() => Update();
+
     private double Viewport => viewport > 0 ? viewport : InitialViewport;
 
     private bool Horizontal => Orientation == VirtualOrientation.Horizontal;
@@ -622,6 +720,7 @@ internal sealed class VirtualListCore : Component
     private bool rightToLeft;
 
     private Element? topSpacer;
+    private Element? headerBox;
 
     // The feed's keys, when it has them (not a table's rows or a grid's lines).
     private FeedKeys? feedKeys;
@@ -642,11 +741,15 @@ internal sealed class VirtualListCore : Component
     // Gap is a margin before every item but the first, counted in the item's size.
     private double GapBefore(int index) => index > 0 ? Gap : 0;
 
+    private double TopOf(int index) => sizes.OffsetOf(index) + GapBefore(index);
+
     // The top of the list's content: its header, when it has one.
     private double StartTop => -headerHeight;
 
     // The end of the list's content: its footer, when it has one, at the bottom of the view.
-    private double MaxScrollTop => Math.Max(0, sizes.Total + footerHeight - Viewport);
+    private double MaxScrollTop => Math.Max(0, ContentEnd - Viewport);
+
+    private double ContentEnd => tableHeaderHeight + sizes.Total + footerHeight;
 
     // How far up the view can be: the list's header, or with ScrollsWithPage the top of the page (content above the
     // list may be in view, and a change to the list mustn't scroll it away).
@@ -670,18 +773,37 @@ internal sealed class VirtualListCore : Component
             if (index >= 0)
             {
                 restorePending = false;
-                initialPending = false;
-                var top = Math.Max(MinScrollTop, sizes.OffsetOf(index) + state.TopOffset);
-                WriteScroll(relative: false, top);
-                scrollTop = top;
-                TrackEdges();
-                Update();
+                ShowSaved(index, state.TopOffset);
                 return;
             }
 
-            // Paged items may not have loaded yet; a list in memory has the item or never will.
-            if (Paged is not null)
+            // A list in memory has the item or never will; of paged items only the first page is asked for by itself.
+            if (Paged is { } paged)
             {
+                if (Count == 0)
+                {
+                    return;
+                }
+
+                var was = Math.Min(state.TopIndex, Count - 1);
+                if (!restoreGuessed)
+                {
+                    // Go to where the item was: that loads the page there, which says whether it still is.
+                    restoreGuessed = true;
+                    if (was < state.TopIndex)
+                    {
+                        // The list is shorter now: its end.
+                        initialPending = false;
+                        ScrollToIndex(was, ScrollAlign.End);
+                    }
+                    else
+                    {
+                        ShowSaved(was, state.TopOffset);
+                    }
+                }
+
+                // With that page loaded and the item not in it, the same place in the list is the closest there is.
+                restorePending = restorePending && paged.KeyAt(was) is null;
                 return;
             }
 
@@ -693,6 +815,16 @@ internal sealed class VirtualListCore : Component
             initialPending = false;
             ScrollToIndex(Math.Max(0, InitialItemIndex));
         }
+    }
+
+    private void ShowSaved(int index, double offset)
+    {
+        initialPending = false;
+        var top = Math.Max(MinScrollTop, sizes.OffsetOf(index) + offset);
+        WriteScroll(relative: false, top);
+        scrollTop = top;
+        TrackEdges();
+        Update();
     }
 
     private void OnScroll(DomEvent e)
@@ -709,7 +841,7 @@ internal sealed class VirtualListCore : Component
             pageScrolled = true;
             if (scroller is { } list)
             {
-                origin = at.Top + list.GetRect().Y + headerHeight;
+                origin = at.Top + list.GetRect().Y + (topInset ?? 0) + headerHeight;
             }
         }
 
@@ -722,10 +854,33 @@ internal sealed class VirtualListCore : Component
         var position = Horizontal ? (rightToLeft ? -at.Left : at.Left) : at.Top;
         var client = Horizontal ? at.ClientWidth : at.ClientHeight;
         var scrollSize = Horizontal ? at.ScrollWidth : at.ScrollHeight;
+        // Only the first event after a scroll of this list's own can be that scroll, rounded: the user can move by a
+        // pixel too.
+        if (scrollSent && Math.Abs(asked - position) <= MaxRounding)
+        {
+            position = asked + carry;
+            userScrolling = false;
+        }
+        else
+        {
+            asked = position;
+            carry = 0;
+            userScrolling = true;
+        }
+
+        scrollSent = false;
         scrollTop = position - origin;
         if (client > 0)
         {
             viewport = client;
+        }
+
+        // Scrolling doesn't always come with an input event (a fling that was still running, find-in-page), so an item
+        // that is out of view is let go here: held on, it would move the view for rows the user isn't near.
+        if (heldKey is { } held && IndexOfKey(held) is var h && h >= 0
+            && (sizes.OffsetOf(h) + sizes.SizeAt(h) < scrollTop - EdgeSlack || sizes.OffsetOf(h) > scrollTop + Viewport + EdgeSlack))
+        {
+            heldKey = null;
         }
 
         // Rows render at their real sizes before they are measured, so the document can be shorter or taller than the
@@ -733,7 +888,7 @@ internal sealed class VirtualListCore : Component
         // So the position alone can't tell the user's scroll from the content's: a view held at an edge leaves it only
         // after the user's own input, and is held again once the user brings it back.
         var atDocumentEnd = scrollSize > 0 && position + client >= scrollSize - EdgeSlack;
-        var nowAtEnd = atDocumentEnd || scrollTop + Viewport >= sizes.Total + footerHeight - EdgeSlack;
+        var nowAtEnd = atDocumentEnd || scrollTop + Viewport >= ContentEnd - EdgeSlack;
         var nowAtStart = scrollTop <= StartTop + EdgeSlack;
         atEnd = nowAtEnd || (PinEnd && !userInput);
         atStart = nowAtStart || (PinStart && !userInput);
@@ -775,16 +930,12 @@ internal sealed class VirtualListCore : Component
     private void ScrollSample()
     {
         scrollTimer = null;
-        if (disposed)
-        {
-            return;
-        }
-
         var was = seeking;
         if (scrollEvents == 0)
         {
             scrolling.Value = false;
             seeking = false;
+            userScrolling = false;
         }
         else
         {
@@ -823,12 +974,17 @@ internal sealed class VirtualListCore : Component
         aligning = null;
         heldKey = null;
         userInput = true;
+        userScrolling = true;
+        if (restoreGuessed)
+        {
+            restorePending = false;
+        }
     }
 
     private void TrackEdges()
     {
         atStart = scrollTop <= StartTop + EdgeSlack;
-        atEnd = scrollTop + Viewport >= sizes.Total + footerHeight - EdgeSlack;
+        atEnd = scrollTop + Viewport >= ContentEnd - EdgeSlack;
     }
 
     private object KeyAt(int index)
@@ -876,8 +1032,9 @@ internal sealed class VirtualListCore : Component
     }
 
     /// <summary>
-    /// The items in view, each with how far the view starts below its top: whichever of them is still there after a
-    /// change says where the view goes. A short list (the rows on screen), so finding one is cheap.
+    /// The items in view, each with how far the view starts below its own top, under its gap (the first item has none,
+    /// and gets one when items are added before it): whichever of them is still there after a change says where the view
+    /// goes. A short list (the rows on screen), so finding one is cheap.
     /// </summary>
     private Anchor? CaptureAnchor()
     {
@@ -888,10 +1045,19 @@ internal sealed class VirtualListCore : Component
 
         var first = sizes.IndexAt(scrollTop);
         var last = sizes.IndexAt(scrollTop + Viewport);
-        var candidates = new (object Key, double Shift)[last - first + 1];
+
+        // In a grid the item held so far comes first, wherever in its row it is.
+        var row = heldItem is not null && heldKey is { } held ? IndexOfKey(held) : -1;
+        var extra = row >= 0 ? 1 : 0;
+        var candidates = new (object Key, double Shift)[last - first + 1 + extra];
+        if (extra > 0)
+        {
+            candidates[0] = (heldItem!, scrollTop - TopOf(row));
+        }
+
         for (var i = first; i <= last; i++)
         {
-            candidates[i - first] = (KeyAt(i), scrollTop - sizes.OffsetOf(i));
+            candidates[i - first + extra] = (KeyAt(i), scrollTop - TopOf(i));
         }
 
         return new Anchor(candidates);
@@ -900,18 +1066,25 @@ internal sealed class VirtualListCore : Component
     /// <summary>Scrolls so the first item of <paramref name="anchor"/> that is still in the list is where it was.</summary>
     private bool RestoreAnchor(Anchor anchor)
     {
+        if (Locate is { } locate)
+        {
+            var (which, row) = locate(anchor.Candidates);
+            if (which < 0)
+            {
+                return false;
+            }
+
+            heldItem = anchor.Candidates[which].Key;
+            Hold(row, anchor.Candidates[which].Shift);
+            return true;
+        }
+
         foreach (var (key, shift) in anchor.Candidates)
         {
             var index = IndexOfKey(key);
             if (index >= 0 && !(key is PlaceholderKey))
             {
-                heldKey = key;
-                var top = Math.Max(MinScrollTop, sizes.OffsetOf(index) + shift);
-                if (Math.Abs(top - scrollTop) > 0.01)
-                {
-                    ScrollBy(top - scrollTop);
-                }
-
+                Hold(index, shift);
                 return true;
             }
         }
@@ -919,12 +1092,22 @@ internal sealed class VirtualListCore : Component
         return false;
     }
 
+    private void Hold(int index, double shift)
+    {
+        heldKey = KeyAt(index);
+        var top = Math.Max(MinScrollTop, TopOf(index) + shift);
+        if (Math.Abs(top - scrollTop) > 0.01)
+        {
+            ScrollBy(top - scrollTop);
+        }
+    }
+
     private void SetList(ItemSource next)
     {
         // What stays still from now on is the anchor mode's to say, not an earlier jump.
         aligning = null;
-        heldKey = null;
         var anchor = PinStart || PinEnd ? null : CaptureAnchor();
+        heldKey = null;
 
         list = next;
         var n = next.Count;
@@ -1009,7 +1192,8 @@ internal sealed class VirtualListCore : Component
     /// Sets an item's size, keeping what is on screen still: when the item is above the one at the top of the view,
     /// everything below it moves by the change, and the view scrolls with it. The item at the top of the view keeps its
     /// top where it is, so a row that grows in view grows downwards, unless this is its first measurement: then its top
-    /// was only an estimate, and its part on screen is what stays.
+    /// was only an estimate, and its part on screen is what stays. An item held since a change has its top where it was
+    /// on screen, so it keeps that, measured or not (a grid's items are in new lines after a change).
     /// </summary>
     private void Resize(int index, double size, bool first)
     {
@@ -1022,8 +1206,9 @@ internal sealed class VirtualListCore : Component
         var compensate = false;
         if (!PinStart && !PinEnd && sizes.Count > 0)
         {
-            var anchor = heldKey is { } held && IndexOfKey(held) is var h && h >= 0 ? h : sizes.IndexAt(scrollTop);
-            compensate = index < anchor || (index == anchor && first && sizes.OffsetOf(index) < scrollTop);
+            var held = heldKey is { } key ? IndexOfKey(key) : -1;
+            var anchor = held >= 0 ? held : sizes.IndexAt(scrollTop);
+            compensate = index < anchor || (index == anchor && held < 0 && first && sizes.OffsetOf(index) < scrollTop);
         }
 
         sizes.Set(index, size);
@@ -1079,9 +1264,41 @@ internal sealed class VirtualListCore : Component
             if (!disposed)
             {
                 Realign();
-                Update();
+                Update(settling: true);
             }
         });
+    }
+
+    // The window after rows were measured. A browser measures rows between layout and paint, but not those added by
+    // that: they would be painted once with the view placed by their estimates. So only what is in view is added now, and
+    // the rest of the overscan just after, to be measured before it is painted.
+    private ItemRange Settle(ItemRange w)
+    {
+        var now = window.Peek();
+        if (w.IsEmpty || now.IsEmpty)
+        {
+            return w;
+        }
+
+        var seen = VirtualWindow.Compute(sizes, scrollTop, Viewport, 0);
+        var first = Math.Max(w.First, Math.Min(now.First, seen.First));
+        var last = Math.Min(w.Last, Math.Max(now.Last, seen.Last));
+        if (first == w.First && last == w.Last)
+        {
+            return w;
+        }
+
+        if (!restQueued)
+        {
+            restQueued = true;
+            After(0, () =>
+            {
+                restQueued = false;
+                Update();
+            });
+        }
+
+        return new ItemRange(first, last);
     }
 
     /// <summary>Rebuilds the sizes from the measurements that still fit, keeping what is on screen where it is. O(n).</summary>
@@ -1096,7 +1313,7 @@ internal sealed class VirtualListCore : Component
     }
 
     /// <summary>Works out the window for the scroll position and sizes known now, and renders it.</summary>
-    private void Update()
+    private void Update(bool settling = false)
     {
         if (PinEnd && sizes.Count > 0)
         {
@@ -1109,9 +1326,14 @@ internal sealed class VirtualListCore : Component
         }
 
         var w = Widen(VirtualWindow.Compute(sizes, scrollTop, Viewport, Overscan));
+        if (settling)
+        {
+            w = Settle(w);
+        }
+
         window.Value = w;
-        topSpace.Value = w.IsEmpty ? 0 : sizes.OffsetOf(w.First);
-        bottomSpace.Value = w.IsEmpty ? sizes.Total : sizes.Total - sizes.OffsetOf(w.Last + 1);
+        topSpace.Value = new Length(w.IsEmpty ? 0 : sizes.OffsetOf(w.First));
+        bottomSpace.Value = new Length(w.IsEmpty ? sizes.Total : sizes.Total - sizes.OffsetOf(w.Last + 1));
 
         var kept = focusedKey is { } focused && IndexOfKey(focused) is var f && f >= 0 && !w.Contains(f) ? f : -1;
         // Placeholders only while there is one to show: the slot may be taken away mid-fling.
@@ -1139,53 +1361,75 @@ internal sealed class VirtualListCore : Component
         Paged?.RequestAround(w);
         NearEnd?.Check();
         Report(w);
-        if (scrollWrites.Count > 0)
+        if (scrollPending)
         {
             scrollVersion.Value++;
         }
     }
 
-    private void WriteScroll(bool relative, double y) => scrollWrites.Add((relative, y));
+    private void WriteScroll(bool relative, double y)
+    {
+        // Relative to a scroll not sent yet: the same kind of scroll, that much further.
+        scrollBy = relative && scrollPending ? scrollBy + y : y;
+        scrollRelative = relative && (!scrollPending || scrollRelative);
+        scrollPending = true;
+    }
 
     private void SendScrollWrites()
     {
-        foreach (var (relative, y) in scrollWrites)
+        if (!scrollPending)
         {
-            if (ScrollsWithPage)
+            return;
+        }
+
+        scrollPending = false;
+        var y = scrollBy;
+
+        // Where a page is scrolled to isn't known before its first scroll event.
+        var relative = scrollRelative && (userScrolling || (ScrollsWithPage && !pageScrolled));
+        if (relative)
+        {
+            carry += y;
+            y = Math.Round(carry);
+            carry -= y;
+            asked += y;
+            if (y == 0)
             {
-                if (relative)
-                {
-                    ScrollWindowBy(0, y);
-                }
-                else
-                {
-                    ScrollWindowTo(0, y + origin);
-                }
+                return;
             }
-            else if (Horizontal)
+        }
+        else
+        {
+            y = asked = Math.Max(0, y + (scrollRelative ? asked : origin));
+            carry = 0;
+        }
+
+        scrollSent = true;
+        if (ScrollsWithPage)
+        {
+            if (relative)
             {
-                // Positions here count from the list's start; scrollLeft counts the other way in a right-to-left list.
-                var sign = rightToLeft ? -1 : 1;
-                if (relative)
-                {
-                    scroller?.ScrollBy(sign * y, 0);
-                }
-                else
-                {
-                    scroller?.ScrollTo(sign * (y + origin), 0);
-                }
-            }
-            else if (relative)
-            {
-                scroller?.ScrollBy(0, y);
+                ScrollWindowBy(0, y);
             }
             else
             {
-                scroller?.ScrollTo(0, y + origin);
+                ScrollWindowTo(0, y);
             }
+
+            return;
         }
 
-        scrollWrites.Clear();
+        // Positions here count from the list's start; scrollLeft counts the other way in a right-to-left list.
+        var across = Horizontal ? (rightToLeft ? -y : y) : 0;
+        var down = Horizontal ? 0 : y;
+        if (relative)
+        {
+            scroller?.ScrollBy(across, down);
+        }
+        else
+        {
+            scroller?.ScrollTo(across, down);
+        }
     }
 
     private void Report(ItemRange w)
@@ -1228,7 +1472,7 @@ internal sealed class VirtualListCore : Component
     /// The header, measured: it sits above the first row, so its height moves where the rows start. When it changes
     /// size above the view, the view moves with it, as for any content above the view.
     /// </summary>
-    private Node HeaderElement(Slot content)
+    private Element HeaderElement(Slot content)
     {
         var element = Div(Attr("data-header", string.Empty), content);
         OnResize(element, rect =>
@@ -1255,6 +1499,21 @@ internal sealed class VirtualListCore : Component
             }
 
             Update();
+        });
+        return element;
+    }
+
+    /// <summary>A table's header row, measured: the rows start below it, so the end is that much further down.</summary>
+    private Node TableHeaderElement(Slot content)
+    {
+        var element = El("thead", content);
+        OnResize(element, rect =>
+        {
+            if (Math.Abs(rect.Height - tableHeaderHeight) >= 0.01)
+            {
+                tableHeaderHeight = rect.Height;
+                Update();
+            }
         });
         return element;
     }
@@ -1348,12 +1607,12 @@ internal sealed class VirtualListCore : Component
 
         if (!kept && Gap > 0 && index > 0)
         {
-            style = Join(style, (Horizontal ? "margin-inline-start:" : "margin-top:") + Px(Gap));
+            style = Join(style, (Horizontal ? "margin-inline-start:" : "margin-top:") + Css.Px(Gap));
         }
 
         if (!kept && header)
         {
-            style = Join(style, (Horizontal ? "position:sticky;z-index:1;inset-inline-start:" : "position:sticky;z-index:1;top:") + Px(StickyOffset));
+            style = Join(style, (Horizontal ? "position:sticky;z-index:1;inset-inline-start:" : "position:sticky;z-index:1;top:") + Css.Px(StickyOffset));
         }
 
         return style;
@@ -1378,9 +1637,7 @@ internal sealed class VirtualListCore : Component
 
     private static string Format(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-    private static string Px(double px) => px.ToString("0.###", CultureInfo.InvariantCulture) + "px";
-
-    private string SizeStyle(double px) => (Horizontal ? "width:" : "height:") + Px(px);
+    private string SizeStyle(double px) => (Horizontal ? "width:" : "height:") + Css.Px(px);
 
     private string SpacerStyle(double px) => Horizontal ? SizeStyle(px) + ";flex:none" : SizeStyle(px);
 
@@ -1435,6 +1692,10 @@ internal sealed class VirtualListCore : Component
 
         public override void Refresh()
         {
+            // As a new list does (SetList): held on, an earlier jump would take the view back to its index, off the item
+            // that is found again.
+            list.aligning = null;
+
             // With a key, the item at the top of the view is looked for in the new pages, and the view follows it.
             pendingAnchor = list.HasKey ? list.CaptureAnchor() : null;
             pendingAnchorPages = 2;
@@ -1538,86 +1799,15 @@ internal sealed class VirtualListCore : Component
                 }
             }
 
+            if (grown < 0)
+            {
+                // The browser would do it too, but only after painting the end of the list with a gap above it.
+                list.ClampScroll();
+            }
+
             list.version.Value++;
             list.Update();
             list.ScrollToInitial();
-        }
-    }
-
-    /// <summary>
-    /// Loading more near the end (OnNearEnd): the loader, the count a load started from, and the count at which a load
-    /// brought nothing. Made only by <c>VirtualList{T}.OnNearEnd</c>'s setter.
-    /// </summary>
-    internal sealed class NearEndLoads : NearEndFeature
-    {
-        private readonly VirtualListCore list;
-        private BoundedLoader? loader;
-        private int from = -1;
-        private int exhaustedAt = -1;
-
-        public NearEndLoads(VirtualListCore list) => this.list = list;
-
-        public override BoundedLoader? Loader => loader;
-
-        public override bool Busy => loader?.State is LoadState.Loading or LoadState.Waiting;
-
-        public override bool Failed => loader?.State == LoadState.Failed;
-
-        public override void Prepare()
-        {
-            if (list.OnNearEnd is { } onNearEnd)
-            {
-                loader = new BoundedLoader(onNearEnd, Loaded, list.MaxAttempts, list.RetryDelayMs);
-            }
-        }
-
-        public override void Check()
-        {
-            if (loader is null || HydrationData.IsServerRendering || loader.State != LoadState.Idle)
-            {
-                return;
-            }
-
-            // A load that brought nothing isn't repeated until the list changes, so a feed at its end doesn't ask forever.
-            if (exhaustedAt == list.Count || (list.HasMore is { } more && !more()))
-            {
-                return;
-            }
-
-            if (list.sizes.Total - (list.scrollTop + list.Viewport) > list.NearEndThreshold)
-            {
-                return;
-            }
-
-            from = list.Count;
-            loader.Start();
-        }
-
-        public override Node ErrorRow()
-        {
-            if (list.LoadError is { } slot)
-            {
-                return Div(Attr("data-load-error", string.Empty), slot.With(loader!));
-            }
-
-            return Div(
-                Attr("data-load-error", string.Empty),
-                Attr("role", "alert"),
-                Span("Couldn't load more items. "),
-                Button(Type("button"), OnClick(() => loader!.Retry()), "Retry"));
-        }
-
-        public override void Dispose() => loader?.Dispose();
-
-        private void Loaded()
-        {
-            if (list.Count == from)
-            {
-                exhaustedAt = list.Count;
-            }
-
-            // The new items may still leave the end in reach: Update asks again, once per load.
-            list.Update();
         }
     }
 
@@ -1690,8 +1880,8 @@ internal sealed class VirtualListCore : Component
         private Node RenderPinned(Entry entry)
         {
             var holder = list.Horizontal
-                ? "position:sticky;z-index:1;width:0;flex:none;overflow:visible;inset-inline-start:" + Px(list.StickyOffset)
-                : "position:sticky;z-index:1;height:0;overflow:visible;top:" + Px(list.StickyOffset);
+                ? "position:sticky;z-index:1;width:0;flex:none;overflow:visible;inset-inline-start:" + Css.Px(list.StickyOffset)
+                : "position:sticky;z-index:1;height:0;overflow:visible;top:" + Css.Px(list.StickyOffset);
             return Div(
                 Attr("data-pinned-header", string.Empty),
                 Attr("aria-hidden", "true"),
@@ -1767,10 +1957,6 @@ internal sealed class VirtualListCore : Component
         public bool Equals(Entry other) =>
             Loaded == other.Loaded && Seek == other.Seek && Equals(Key, other.Key)
             && (!Loaded || Equals(Item, other.Item));
-
-        public override bool Equals(object? obj) => obj is Entry other && Equals(other);
-
-        public override int GetHashCode() => Key.GetHashCode();
     }
 }
 
@@ -1812,24 +1998,6 @@ internal abstract class PageFeature
     public abstract void Refresh();
 
     public abstract void RequestAround(ItemRange window);
-
-    public abstract void Dispose();
-}
-
-/// <summary>Loading more near the end, an optional part of <see cref="VirtualListCore"/> (see <see cref="GroupFeature"/>).</summary>
-internal abstract class NearEndFeature
-{
-    public abstract BoundedLoader? Loader { get; }
-
-    public abstract bool Busy { get; }
-
-    public abstract bool Failed { get; }
-
-    public abstract void Prepare();
-
-    public abstract void Check();
-
-    public abstract Node ErrorRow();
 
     public abstract void Dispose();
 }
@@ -1888,7 +2056,10 @@ internal sealed class ListSource<T> : ItemSource
     public override object KeyAt(int index) =>
         key is not null ? key(items[index]) : (object?)items[index] ?? throw new InvalidOperationException("A null item needs a Key.");
 
-    public override double EstimateAt(int index, double fallback) => estimate is not null ? estimate(items[index]) : fallback;
+    // An estimate often comes from data (a picture's width and height), so it can be anything. One that isn't a number
+    // would make every offset after it none either, and one of 0 would let every item into the view at once.
+    public override double EstimateAt(int index, double fallback) =>
+        estimate?.Invoke(items[index]) is { } size and > 0 and < double.PositiveInfinity ? size : fallback;
 
     public override bool IsHeaderAt(int index) => isHeader is not null && isHeader(items[index]);
 }

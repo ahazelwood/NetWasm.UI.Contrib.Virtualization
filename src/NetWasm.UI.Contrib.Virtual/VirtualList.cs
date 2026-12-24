@@ -286,12 +286,22 @@ public sealed class VirtualList<T> : Component
     // For VirtualGrid: a row is a line of items, each its own article, so the row itself is only layout.
     internal bool PlainRows
     {
-        get => core.PlainRows;
         set => core.PlainRows = value;
     }
 
     // The item at the top of the view.
     internal int TopIndex => core.TopIndex;
+
+    internal Func<(object Key, double Shift)[], (int Which, int Row)>? Locate
+    {
+        set => core.Locate = value;
+    }
+
+    internal void MoveFocusTo(object? rowKey) => core.MoveFocusTo(rowKey);
+
+    internal void KeepScroll() => core.KeepScroll();
+
+    internal void Reveal(int index) => core.Reveal(index);
 
     /// <summary>The tag of the two spacers; defaults to <c>div</c>, or <c>tr</c> in a table (Blazor's <c>SpacerElement</c>).</summary>
     public string? SpacerElement
@@ -341,7 +351,7 @@ public sealed class VirtualList<T> : Component
 
     /// <summary>
     /// Shown after the rows when <see cref="OnNearEnd"/> failed every attempt; it gets the loader, whose
-    /// <see cref="BoundedLoader.Retry"/> starts over. A default row with a Retry button when not set.
+    /// <see cref="BoundedLoader.Retry"/> starts over. A default row in English with a Retry button when not set.
     /// </summary>
     public Slot<BoundedLoader>? LoadError
     {
@@ -358,7 +368,7 @@ public sealed class VirtualList<T> : Component
             core.OnNearEnd = value;
 
             // Made only here: an app that never sets this doesn't ship the loader.
-            core.NearEnd = value is null ? null : new VirtualListCore.NearEndLoads(core);
+            core.NearEnd = value is null ? null : new NearEndLoads(core);
         }
     }
 
@@ -547,10 +557,11 @@ public enum VirtualOrientation
 /// </summary>
 public sealed class VirtualListState
 {
-    internal VirtualListState(object? topKey, double topOffset, (object Key, double Size, double Width)[] sizes)
+    internal VirtualListState(object? topKey, double topOffset, int topIndex, (object Key, double Size, double Width)[] sizes)
     {
         TopKey = topKey;
         TopOffset = topOffset;
+        TopIndex = topIndex;
         Sizes = sizes;
     }
 
@@ -562,6 +573,9 @@ public sealed class VirtualListState
 
     /// <summary>How many items had been measured.</summary>
     public int MeasuredCount => Sizes.Length;
+
+    // Where that item was: with pages, the one to look for it in.
+    internal int TopIndex { get; }
 
     internal (object Key, double Size, double Width)[] Sizes { get; }
 }

@@ -173,8 +173,107 @@ public class OptionsTests
         var first = r.Find("tbody tr[data-index=\"0\"]");
         Assert.Equal("2", first.GetAttribute("aria-rowindex"));
         Assert.Null(first.GetAttribute("aria-posinset"));
-        Assert.Null(r.Find("[data-virtual-list]").GetAttribute("role"));
+        Assert.Empty(r.FindAll("[role=feed]"));
         Assert.Empty(r.FindAll("article"));
+
+        // Its rows don't take focus, so the scroller does, for the keyboard to scroll it.
+        Assert.Equal("0", r.Find("[data-virtual-list]").GetAttribute("tabindex"));
+        Assert.Null(r.Find("[data-virtual-list]").GetAttribute("role"));
+    }
+
+    [Fact]
+    public void The_end_of_a_table_is_below_its_header_row()
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(100));
+        var list = List(() => items.Value);
+        list.Layout = VirtualLayout.Table;
+        list.AnchorMode = VirtualAnchorMode.End;
+        list.EstimatedSize = _ => 100;
+        list.Row = new Slot<Item>(i => El("td", "item " + i.Id));
+        list.TableHeader = new Slot(() => El("tr", El("th", "Name")));
+        using var r = TestRenderer.Render(list);
+        var scroller = r.Find("[data-virtual-list]");
+        r.SetRect(scroller, new Rect(0, 0, 400, 500));
+        r.SetRect(r.Find("thead"), new Rect(0, 0, 400, 30));
+
+        list.ScrollToIndex(99, ScrollAlign.End);
+        Assert.Equal(10_000 + 30 - 500, scroller.ScrollTop);
+
+        items.Value = Items(110);
+        Assert.Equal(11_000 + 30 - 500, scroller.ScrollTop);
+
+        // An item before the end, at the bottom of the view: its rows start below the header too.
+        list.ScrollToIndex(49, ScrollAlign.End);
+        Assert.Equal(5000 + 30 - 500, scroller.ScrollTop);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Corrections_of_less_than_a_pixel_add_up_however_the_browser_rounds_them(bool stillScrolling)
+    {
+        var items = Items(1000);
+        var list = List(() => items);
+        list.EstimatedSize = _ => 100;
+        list.Overscan = 300;
+        using var r = TestRenderer.Render(list);
+        var scroller = r.Find("[data-virtual-list]");
+        r.SetRect(scroller, new Rect(0, 0, 400, 500));
+        r.Scroll(scroller, 0, 5000);
+        if (!stillScrolling)
+        {
+            r.AdvanceTime(1000);
+        }
+
+        // Rows above the view, each 0.4px taller than estimated. A browser rounds the position it is sent to, and says
+        // so in a scroll event when that moved it.
+        for (var i = 47; i < 50; i++)
+        {
+            var before = Math.Round(scroller.ScrollTop);
+            r.SetRect(r.Find($"[data-index=\"{i}\"]"), new Rect(0, 0, 400, 100.4));
+            if (Math.Round(scroller.ScrollTop) != before)
+            {
+                r.Scroll(scroller, 0, Math.Round(scroller.ScrollTop));
+            }
+        }
+
+        // 1.2px in all; rounded one by one they would come to nothing.
+        Assert.Equal(5001, Math.Round(scroller.ScrollTop));
+    }
+
+    [Theory]
+    [InlineData(false, "0")]
+    [InlineData(true, null)]
+    public void A_named_table_is_a_region_that_takes_focus_when_it_scrolls_itself(bool scrollsWithPage, string? tabindex)
+    {
+        var items = Items(100);
+        var list = List(() => items);
+        list.Layout = VirtualLayout.Table;
+        list.Label = "People";
+        list.ScrollsWithPage = scrollsWithPage;
+        list.Row = new Slot<Item>(i => El("td", "item " + i.Id));
+        using var r = TestRenderer.Render(list);
+
+        var scroller = r.Find("[data-virtual-list]");
+        Assert.Equal("region", scroller.GetAttribute("role"));
+        Assert.Equal("People", scroller.GetAttribute("aria-label"));
+        Assert.Equal("false", scroller.GetAttribute("aria-busy"));
+        Assert.Equal(tabindex, scroller.GetAttribute("tabindex"));
+    }
+
+    [Fact]
+    public void Only_the_rows_are_in_the_feed()
+    {
+        var items = Items(100);
+        var list = List(() => items);
+        list.Header = new Slot(() => El("button", "Older"));
+        list.Footer = new Slot(() => El("button", "Newer"));
+        using var r = TestRenderer.Render(list);
+
+        var feed = r.Find("[data-virtual-list] [role=feed]");
+        Assert.Equal("display:contents", feed.GetAttribute("style"));
+        Assert.All(feed.Children, c => Assert.True(c.GetAttribute("data-spacer") is not null || c.GetAttribute("data-index") is not null));
+        Assert.Equal(2, r.FindAll("[data-virtual-list] button").Count);
     }
 
     [Fact]
@@ -448,5 +547,71 @@ public class OptionsTests
         Assert.Null(list.IsGroupHeader);
         Assert.Null(list.Row);
         Assert.Null(list.OnNearEnd);
+    }
+
+    [Fact]
+    public void Rows_beyond_the_view_that_a_measurement_calls_for_are_added_just_after()
+    {
+        // A browser doesn't measure rows added while it measures, before it paints: a frame would show the view placed by
+        // the estimates of the rows just added above it.
+        var items = Items(1000);
+        var list = List(() => items);
+        list.EstimatedSize = _ => 100;
+        list.Overscan = 300;
+        using var r = TestRenderer.Render(list);
+        var scroller = r.Find("[data-virtual-list]");
+        r.SetRect(scroller, new Rect(0, 0, 400, 500));
+        r.Scroll(scroller, 0, 5000);
+        var before = list.Window;
+
+        // The three rows above the view are 40px, not 100: more of them fit in the overscan.
+        for (var i = 47; i < 50; i++)
+        {
+            r.SetRect(r.Find($"[data-index=\"{i}\"]"), new Rect(0, 0, 400, 40));
+        }
+
+        Assert.Equal(before.First, list.Window.First);
+        r.AdvanceTime(1);
+        Assert.True(list.Window.First < before.First);
+        Assert.Equal(5000 - 180, scroller.ScrollTop);
+    }
+
+    [Fact]
+    public void Rows_that_come_into_view_by_a_measurement_are_added_at_once()
+    {
+        var items = Items(1000);
+        var list = List(() => items);
+        list.EstimatedSize = _ => 100;
+        list.Overscan = 0;
+        using var r = TestRenderer.Render(list);
+        r.SetRect(r.Find("[data-virtual-list]"), new Rect(0, 0, 400, 500));
+        var before = list.Window;
+
+        Scheduler.Batch(() =>
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                r.SetRect(r.Find($"[data-index=\"{i}\"]"), new Rect(0, 0, 400, 10));
+            }
+        });
+
+        Assert.True(list.Window.Last > before.Last);
+    }
+
+    [Fact]
+    public void A_list_in_the_page_with_a_border_starts_its_rows_below_it()
+    {
+        var items = Items(100);
+        var list = List(() => items);
+        list.EstimatedSize = _ => 100;
+        list.ScrollsWithPage = true;
+        using var r = TestRenderer.Render(list);
+
+        // 200px down the page, with 12px of border and padding above the first row.
+        r.SetRect(r.Find("[data-spacer=top]"), new Rect(12, 212, 376, 0));
+        r.SetRect(r.Find("[data-virtual-list]"), new Rect(0, 200, 400, 10_024));
+
+        list.ScrollToIndex(20);
+        Assert.Equal(200 + 12 + 2000, r.WindowScrollTop);
     }
 }
