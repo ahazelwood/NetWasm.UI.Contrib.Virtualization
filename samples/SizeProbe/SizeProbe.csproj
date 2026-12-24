@@ -1,0 +1,25 @@
+<Project Sdk="NetWasm.Sdk">
+  <!-- One small app built once per part of the package (-p:Probe=<name>), to measure what each part adds to a download.
+       "None" is the same app with a plain list and no reference to the package. See docs/size.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <NetWasmGarbageCollector>NetWasm</NetWasmGarbageCollector>
+    <NetWasmTypeNames>false</NetWasmTypeNames>
+    <RootNamespace>SizeProbe</RootNamespace>
+    <Probe Condition="'$(Probe)' == ''">None</Probe>
+    <DefineConstants>$(DefineConstants);PROBE_$(Probe.ToUpperInvariant())</DefineConstants>
+    <!-- Each probe builds in its own folder, so one never picks up another's output. -->
+    <IntermediateOutputPath>obj\$(Probe)\$(Configuration)\</IntermediateOutputPath>
+    <OutputPath>bin\$(Probe)\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NwUi" Version="$(NwUiVersion)" />
+    <PackageReference Include="NwUi.Browser" Version="$(NwUiVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="index.html" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="..\VirtualReference.props" Condition="'$(Probe)' != 'None'" />
+</Project>

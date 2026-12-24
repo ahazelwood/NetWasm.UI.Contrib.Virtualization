@@ -16,7 +16,7 @@
     .layout { min-height: 100vh; display: flex; flex-direction: column; }
     .topbar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); z-index: 20; display: flex; align-items: center; gap: .75rem;
       padding: 0 1rem; background: #fff; border-bottom: 1px solid #dde; box-shadow: 0 1px 4px rgba(0, 0, 0, .06); overflow-x: auto; }
-    .topbar strong { white-space: nowrap; }
+    .topbar h1 { margin: 0; font-size: 1rem; white-space: nowrap; }
     main { flex: 1; width: 100%; max-width: 64rem; margin: 0 auto; padding: calc(var(--bar) + .75rem) 1rem 1rem; box-sizing: border-box; }
     .site-footer { border-top: 1px solid #dde; background: #f7f8fb; color: #666; font-size: .85rem; padding: 1rem; text-align: center; }
     /* Controls: a card of labelled rows; buttons that belong together sit in one segmented group. The base button rule
@@ -55,19 +55,19 @@
     .feed article { padding: .4rem .6rem; }
     .feed article:focus { outline: 2px solid #6a8cff; outline-offset: -2px; }
     .card { background: #fff; border: 1px solid #dde; border-radius: .5rem; padding: .75rem; }
-    .card h3 { margin: 0 0 .3rem; font-size: 1rem; }
+    .card h2 { margin: 0 0 .3rem; font-size: 1rem; }
     .card p { margin: .3rem 0; line-height: 1.45; }
-    .card .meta { color: #777; font-size: .8rem; }
+    .card .meta { color: var(--muted); font-size: .8rem; }
     .card img { display: block; width: 100%; border-radius: .35rem; margin-top: .4rem; }
     .card .loading { height: 0; }
     input.num { width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; }
     .card .toggle { font-size: .8rem; }
-    .empty { color: #777; padding: 1rem; }
+    .empty { color: var(--muted); padding: 1rem; }
     /* "Shift layout": a banner opens above the list and the list moves right, so it changes place without a resize. */
     .shift { height: 0; transition: height .2s; background: #fff3c4; }
     .shift.on { height: 4rem; }
-    .row { transition: margin-left .2s; }
-    .row.shifted { margin-left: 6rem; }
+    .row { max-width: 100%; transition: margin-left .2s; }
+    .row.shifted { margin-left: 6rem; max-width: calc(100% - 6rem); }
     .tabs { display: flex; gap: .25rem; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     .tab { white-space: nowrap; border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: .32rem .8rem;
       cursor: pointer; font-size: .85rem; transition: background .12s, color .12s; }
@@ -76,11 +76,11 @@
     .about { color: var(--muted); font-size: .9rem; line-height: 1.5; margin: .35rem 0 .75rem; }
     .controls.sticky { position: sticky; top: calc(var(--bar) + .25rem); z-index: 2; box-shadow: 0 4px 14px rgba(20, 30, 60, .08); }
     .feed-header, .feed-footer { padding: .6rem .8rem; color: #555; font-size: .9rem; }
-    .after-list { color: #777; padding: 2rem 0 40vh; }
+    .after-list { color: var(--muted); padding: 2rem 0 40vh; }
     .person { padding: .4rem .7rem; border-bottom: 1px solid #e4e6ef; background: #fff; }
     .person p { margin: .2rem 0 0; color: #555; font-size: .85rem; }
-    .person .city { color: #777; font-size: .85rem; }
-    .person.placeholder { color: #aab; background: repeating-linear-gradient(90deg, #f4f5f9, #f4f5f9 1rem, #eceef5 1rem, #eceef5 2rem); }
+    .person .city { color: var(--muted); font-size: .85rem; }
+    .person.placeholder { color: var(--muted); background: repeating-linear-gradient(90deg, #f4f5f9, #f4f5f9 1rem, #eceef5 1rem, #eceef5 2rem); }
     .table-list { box-sizing: border-box; height: 100%; border: 1px solid #ccd; border-radius: .5rem; background: #fff; }
     .table-list table { width: 100%; border-collapse: collapse; font-size: .85rem; }
     .table-list th { position: sticky; top: 0; background: #eef0f8; text-align: left; padding: .35rem .5rem; z-index: 1; }
@@ -89,7 +89,7 @@
     .chat article { padding: .25rem .6rem; display: flex; flex-direction: column; }
     .bubble { max-width: 70%; background: #fff; border: 1px solid #dde; border-radius: .8rem; padding: .4rem .7rem; }
     .bubble.mine { align-self: flex-end; background: #dfe7ff; border-color: #c5d3ff; }
-    .bubble small { color: #777; }
+    .bubble small { color: var(--muted); }
     .bubble p { margin: .15rem 0; }
     .bubble .picture { border-radius: .5rem; background: linear-gradient(135deg, #ffd6a5, #caffbf); margin-top: .3rem; }
     .compose { display: flex; gap: .5rem; margin-top: .5rem; }

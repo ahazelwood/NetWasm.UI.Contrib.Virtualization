@@ -83,7 +83,7 @@ public sealed class ChatPage : Component
             Form(
                 Class("compose"),
                 OnSubmit(_ => Send()),
-                Input(Attr("placeholder", "Write a message"), Spread(Bind(draft))),
+                Input(Attr("aria-label", "Message"), Attr("placeholder", "Write a message"), Spread(Bind(draft))),
                 Button(Type("submit"), "Send")));
     }
 

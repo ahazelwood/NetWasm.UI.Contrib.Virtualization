@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
+using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
 namespace VirtualFeed;
@@ -34,7 +35,7 @@ public sealed class DemoApp : Component
             El(
                 "header",
                 Class("topbar"),
-                Strong("Virtual lists"),
+                H1("Virtual lists"),
                 Nav(
                     Class("tabs"),
                     Attr("aria-label", "Demos"),

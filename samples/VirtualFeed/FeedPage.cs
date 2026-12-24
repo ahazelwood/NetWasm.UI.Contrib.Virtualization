@@ -274,7 +274,7 @@ public sealed class FeedPage : Component
         return Div(
             Class("card"),
             Attr("data-kind", post.ImageHeight > 0 ? "image" : post.Body.Length > 400 ? "long" : "text"),
-            H3(post.Title),
+            H2(post.Title),
             Div(Class("meta"), $"#{post.Id} · {post.Author}"),
             P(Text(() => !collapsible || IsOpen() ? post.Body : post.Body.Substring(0, 200) + "…")),
             collapsible

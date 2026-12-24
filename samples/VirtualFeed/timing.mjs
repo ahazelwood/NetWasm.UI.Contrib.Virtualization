@@ -9,8 +9,9 @@
 // Loaded before the app: it starts measuring once the app has rendered a list, and follows a new one when the tab changes.
 // A button hides it down to a small "Stats" pill and shows it again; the choice is remembered for the next visit.
 
-const panel = document.createElement("div");
+const panel = document.createElement("aside");
 panel.id = "timing";
+panel.setAttribute("aria-label", "Timing");
 panel.setAttribute("aria-live", "off");
 const toggle = document.createElement("button");
 toggle.type = "button";
