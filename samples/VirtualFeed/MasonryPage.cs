@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
@@ -15,7 +14,7 @@ public sealed record Pin(int Id, int PictureHeight, string Note, int Hue);
 /// 5,000 tiles of different heights in a <see cref="VirtualMasonry{T}"/>. Pictures arrive late, so tiles grow after
 /// they render; batches go in at the top or the end, and the view holds where the user picks.
 /// </summary>
-public sealed class MasonryPage : Component
+public sealed partial class MasonryPage
 {
     private static readonly string[] Notes =
     [
@@ -26,84 +25,57 @@ public sealed class MasonryPage : Component
         "Stairs.",
     ];
 
+    private readonly Signal<IReadOnlyList<Pin>> pins = new([]);
+    private readonly Signal<string> batch = new("10");
+    private readonly Signal<string> hold = new("None");
+    private readonly Signal<string> jump = new("2500");
+    private readonly Signal<string> width = new("100%");
+    private readonly Signal<string> status = new(string.Empty);
+
+    // The list exists once the page is built: what is read from it waits for that.
+    private readonly Signal<bool> ready = new(false);
+
     private readonly Random random = new(7);
     private int nextId;
 
-    protected override Node Build()
+    partial void OnInit()
     {
-        var pins = new Signal<IReadOnlyList<Pin>>(Generate(5000));
-        var batch = new Signal<string>("10");
-        var hold = new Signal<string>("None");
-        var jump = new Signal<string>("2500");
-        var width = new Signal<string>("100%");
-        var status = new Signal<string>(string.Empty);
-        var rendered = new Signal<string>(string.Empty);
+        pins.Value = Generate(5000);
+        OnMount(() => ready.Value = true);
+    }
 
-        var masonry = new VirtualMasonry<Pin>
+    private void HoldAt(VirtualAnchorMode mode)
+    {
+        list.AnchorMode = mode;
+        if (mode != VirtualAnchorMode.None && list.Count > 0)
         {
-            Items = () => pins.Value,
-            Key = p => p.Id,
-            MinLaneWidth = 180,
-            Gap = 10,
-            EstimatedSize = p => p.PictureHeight + 60,
-            Label = "Pins",
-            Item = new Slot<Pin>(Tile),
-            Attributes = [Class("feed masonry-list")],
-        };
-        _ = new Effect(() => masonry.AnchorMode = Demo.Mode(hold.Value));
-
-        void Add(bool atStart)
-        {
-            var n = Math.Clamp(Demo.Number(batch.Value, 10), 1, 5000);
-            var copy = new List<Pin>(pins.Value);
-            copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
-            pins.Value = copy;
-            status.Value = $"added {n} at the {(atStart ? "top" : "end")}";
+            // AnchorMode holds a view that is at the edge; going there first is up to the app.
+            list.ScrollToIndex(mode == VirtualAnchorMode.End ? list.Count - 1 : 0);
         }
-
-        return Div(
-            Class("page"),
-            Div(
-                Class("controls"),
-                Div(
-                    Class("bar"),
-                    Label("Batch ", Input(Class("num"), Spread(Bind(batch)))),
-                    Button(Type("button"), OnClick(() => Add(atStart: true)), "Prepend"),
-                    Button(Type("button"), OnClick(() => Add(atStart: false)), "Append"),
-                    Demo.HoldPicker(hold),
-                    Label(" Go to ", Input(Class("num"), Spread(Bind(jump)))),
-                    Button(
-                        Type("button"),
-                        OnClick(() =>
-                        {
-                            var i = Demo.Number(jump.Value, 0);
-                            if (i >= 0 && i < masonry.Count)
-                            {
-                                masonry.ScrollToIndex(i);
-                                status.Value = $"jumped to {i}";
-                            }
-                        }),
-                        "Go"),
-                    Label(" Width ", Select(Spread(Bind(width)), Option("100%"), Option("40rem"), Option("24rem")))),
-                El("output", Attr("id", "hud"), Text(() =>
-                    $"{pins.Value.Count} pins · {masonry.LaneCount} lanes · rendering {masonry.Rendered.Count} · {status.Value}"))),
-            Div(Class("row"), Style(() => $"width:{width.Value};height:70vh"), masonry));
     }
 
-    private static Content Tile(Pin pin)
+    private void Add(bool atStart)
     {
-        var loaded = new Signal<bool>(false);
-
-        // The picture "loads" a moment later, so the tile grows after it is first measured.
-        After(300 + (pin.Id % 5 * 120), () => loaded.Value = true);
-        return Div(
-            Class("pin"),
-            When(
-                () => loaded.Value,
-                () => Div(Class("swatch"), Style("height:" + pin.PictureHeight.ToString(CultureInfo.InvariantCulture) + "px;background:hsl(" + pin.Hue.ToString(CultureInfo.InvariantCulture) + ",50%,72%)")),
-                () => Div(Class("swatch loading"), Style("height:40px"))),
-            Div(Class("caption"), $"#{pin.Id} · {pin.Note}"));
+        var n = Math.Clamp(Demo.Number(batch.Value, 10), 1, 5000);
+        var copy = new List<Pin>(pins.Value);
+        copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
+        pins.Value = copy;
+        status.Value = $"added {n} at the {(atStart ? "top" : "end")}";
     }
+
+    private void Jump()
+    {
+        var i = Demo.Number(jump.Value, 0);
+        if (i >= 0 && i < list.Count)
+        {
+            list.ScrollToIndex(i);
+            status.Value = $"jumped to index {i}";
+        }
+    }
+
+    private string Hud() => ready.Value
+        ? $"{pins.Value.Count} pins · {list.LaneCount} lanes · rendering {list.Rendered.Count} · {status.Value}"
+        : string.Empty;
 
     private List<Pin> Generate(int count)
     {

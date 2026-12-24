@@ -1,0 +1,35 @@
+@* The choice every demo offers: where the view holds when items are added or removed. *@
+@using System
+@using NetWasm.UI.Contrib
+<label class="field">
+    Hold my place at
+    <select data-hold="" @bind="Value">
+        <option value="None">where I'm reading</option>
+        <option value="Start">@Start</option>
+        <option value="End">@End</option>
+    </select>
+</label>
+
+@event Action<VirtualAnchorMode> Pick;
+
+@code {
+    public Signal<string> Value { get; set; } = new("None");
+    public string Start { get; set; } = "the top";
+    public string End { get; set; } = "the bottom";
+
+    partial void OnInit()
+    {
+        // Not for the value it starts with: a demo opens where it was left.
+        var first = true;
+        _ = new Effect(() =>
+        {
+            var mode = Demo.Mode(Value.Value);
+            if (!first)
+            {
+                Scheduler.Untracked(() => OnPick?.Invoke(mode));
+            }
+
+            first = false;
+        });
+    }
+}

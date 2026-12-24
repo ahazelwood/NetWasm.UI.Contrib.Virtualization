@@ -1,0 +1,23 @@
+@* One message; its picture, when it has one, arrives a moment later. *@
+@using System
+<div class="@(Message.Mine ? "bubble mine" : "bubble")">
+    <small>@Message.Author</small>
+    <p>@Message.Text</p>
+    @if (arrived.Value) {
+        <div class="picture" style="height:@(Message.ImageHeight)px"></div>
+    }
+</div>
+
+@code {
+    private readonly Signal<bool> arrived = new(false);
+
+    public Message Message { get; set; } = null!;
+
+    partial void OnInit()
+    {
+        if (Message.ImageHeight > 0)
+        {
+            After(500 + Math.Abs(Message.Id) % 5 * 200, () => arrived.Value = true);
+        }
+    }
+}

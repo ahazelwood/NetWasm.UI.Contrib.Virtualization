@@ -15,7 +15,7 @@
     body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: var(--ink); background: #fbfbfd; }
     .layout { min-height: 100vh; display: flex; flex-direction: column; }
     .topbar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); z-index: 20; display: flex; align-items: center; gap: .75rem;
-      padding: 0 1rem; background: #fff; border-bottom: 1px solid #dde; box-shadow: 0 1px 4px rgba(0, 0, 0, .06); overflow-x: auto; }
+      padding: 0 1rem; background: #fff; border-bottom: 1px solid #dde; box-shadow: 0 1px 4px rgba(0, 0, 0, .06); }
     .topbar h1 { margin: 0; font-size: 1rem; white-space: nowrap; }
     main { flex: 1; width: 100%; max-width: 64rem; margin: 0 auto; padding: calc(var(--bar) + .75rem) 1rem 1rem; box-sizing: border-box; }
     .site-footer { border-top: 1px solid #dde; background: #f7f8fb; color: #666; font-size: .85rem; padding: 1rem; text-align: center; }
@@ -47,7 +47,7 @@
     main .seg > button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
     main .seg > button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     main .seg > button:hover { position: relative; z-index: 1; }
-    #hud, .bar output { display: block; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8rem; padding: .35rem 0 .15rem;
+    #hud, #cost, .bar output { display: block; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8rem; padding: .35rem 0 .15rem;
       border-top: 1px solid #eef0f5; }
     .bar output { display: inline; border: 0; padding: 0; }
     .feed { box-sizing: border-box; height: 100%; border: 1px solid #ccd; border-radius: .5rem; background: #f4f5f9; }
@@ -73,6 +73,12 @@
       cursor: pointer; font-size: .85rem; transition: background .12s, color .12s; }
     .tab:hover { background: var(--soft); color: var(--ink); }
     .tab.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    /* The tabs need about 66rem: below that a menu takes their place, so every demo can be reached. */
+    .tab-menu { display: none; min-width: 0; }
+    @media (max-width: 67rem) {
+      .tabs { display: none; }
+      .tab-menu { display: block; }
+    }
     .about { color: var(--muted); font-size: .9rem; line-height: 1.5; margin: .35rem 0 .75rem; }
     .controls.sticky { position: sticky; top: calc(var(--bar) + .25rem); z-index: 2; box-shadow: 0 4px 14px rgba(20, 30, 60, .08); }
     .feed-header, .feed-footer { padding: .6rem .8rem; color: #555; font-size: .9rem; }
@@ -107,9 +113,26 @@
     .pin { background: #fff; border: 1px solid #dde; border-radius: .5rem; overflow: hidden; }
     .pin .swatch.loading { background: #eceef5; }
     .carousel-list { padding: .5rem 0; }
-    .carousel-list article { padding: 0; height: 100%; box-sizing: border-box; }
-    .slide { height: 100%; box-sizing: border-box; border-radius: .6rem; padding: .8rem 1rem; white-space: nowrap; }
+    .carousel-list article { padding: 0; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+    .slide { flex: 1; min-height: 0; box-sizing: border-box; border-radius: .6rem; padding: .8rem 1rem; white-space: nowrap; }
     .slide p { margin: .4rem 0 0; }
+    /* Each item's index now, which is what "Go to index" takes: an item's own number stays when others are added before
+       it, and its index doesn't. The list keeps data-index up to date. Not under a fast-scroll placeholder, which has the
+       card's whole height. */
+    .indexed article[data-index]::after { content: "index " attr(data-index); display: block; padding: .1rem .5rem .25rem;
+      font-size: .75rem; color: #555; text-align: end; }
+    .indexed article:has(.seek)::after { content: none; }
+    .table-list thead tr::after, .table-list tr[data-index]::after { display: table-cell; padding: .35rem .5rem; text-align: right; }
+    .table-list thead tr::after { content: "Index"; position: sticky; top: 0; background: #eef0f8; font-weight: bold; z-index: 1; }
+    .table-list tr[data-index]::after { content: attr(data-index); border-bottom: 1px solid #eee; color: #555; vertical-align: top; }
+    .mail { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; background: #fff; border: 1px solid #dde; border-radius: .5rem; padding: .45rem .7rem; }
+    .mail.unread { border-left: 4px solid var(--accent); }
+    .mail-text { flex: 1 1 12rem; min-width: 0; font-size: .9rem; color: #555; overflow-wrap: anywhere; }
+    .mail strong { font-weight: 500; }
+    .mail.unread .mail-text { color: var(--ink); }
+    .mail.unread strong { font-weight: 700; }
+    .mail .new { margin-inline-start: .4rem; background: var(--accent); color: #fff; border-radius: 999px; padding: 0 .45rem; font-size: .7rem; }
+    .mail .star { min-width: 2rem; color: #7a4f00; font-size: 1rem; }
     .contacts-list article { padding: 0; }
     .letter { background: #2f4fd8; color: #fff; font-weight: 600; padding: .35rem .8rem; }
     .contact { background: #fff; padding: .7rem .8rem; border-bottom: 1px solid #eee; }

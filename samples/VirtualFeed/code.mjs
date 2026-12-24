@@ -1,18 +1,30 @@
-// The code panel: the C# source of the demo on screen, so how each list is written and used can be read beside it.
+// The code panel: the source of the demo on screen, its .nwui markup first and the C# beside it, so how each list is
+// written and used can be read next to it.
 //
 // The sources are the demo's own files, published next to the page as text (VirtualFeed.csproj), so what is shown is
 // what was built: nothing to keep in step by hand. Plain JavaScript, so the app's download doesn't grow with it.
-// The lines that make a list (new VirtualList<...>, VirtualGrid, VirtualMasonry) and set its options are marked, with
-// a list of them at the top to jump to.
+// The lines of the list's tag are marked, with a button at the top to jump to it. The tag has the name that the template
+// gives the list: @using PostList = NetWasm.UI.Contrib.VirtualList<VirtualFeed.Post>.
 
-// The demo tabs (DemoApp.cs) and the file each one is built in.
+// The demo tabs (DemoApp.cs) and the files each one is built from.
+const page = (name, ...parts) => [`${name}.nwui`, `${name}.cs`, ...parts];
+const shared = ["DemoApp.nwui", "DemoApp.cs"];
 const files = {
-  "Feed": "FeedPage", "Page feed": "FeedPage", "Paged data": "PagedPage", "Infinite": "InfinitePage", "Table": "TablePage",
-  "Chat": "ChatPage", "Grid": "GridPage", "Masonry": "MasonryPage", "Carousel": "CarouselPage", "Contacts": "ContactsPage",
+  "Feed": page("FeedPage", "PostCard.nwui", "HoldPicker.nwui"),
+  "Page feed": page("FeedPage", "PostCard.nwui", "HoldPicker.nwui"),
+  "Paged data": page("PagedPage"),
+  "Infinite": page("InfinitePage"),
+  "Table": page("TablePage", "HoldPicker.nwui"),
+  "Chat": page("ChatPage", "ChatBubble.nwui"),
+  "Inbox": page("InboxPage", "MailRow.nwui", "HoldPicker.nwui"),
+  "Grid": page("GridPage", "HoldPicker.nwui"),
+  "Masonry": page("MasonryPage", "PinTile.nwui", "HoldPicker.nwui"),
+  "Carousel": page("CarouselPage", "HoldPicker.nwui"),
+  "Contacts": page("ContactsPage", "HoldPicker.nwui"),
 };
 
 // Every file the panel may load: the names published by VirtualFeed.csproj, and nothing built from the page's URL.
-const published = new Set([...Object.values(files), "DemoApp"]);
+const published = new Set([...Object.values(files).flat(), ...shared]);
 
 const keywords = new Set(("abstract as async await base bool break case catch class const continue default delegate do double " +
   "else enum false finally for foreach if in int internal is new null object out override private protected public readonly " +
@@ -53,7 +65,7 @@ async function source(name) {
   }
 
   if (!cache.has(name)) {
-    cache.set(name, fetch(`code/${name}.cs.txt`).then(r => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`)))));
+    cache.set(name, fetch(`code/${name}.txt`).then(r => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`)))));
   }
   return cache.get(name);
 }
@@ -62,16 +74,19 @@ function escape(text) {
   return text.replace(/[&<>]/g, c => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
 }
 
-// A light tokenizer, one line at a time: comments, strings, numbers, keywords and type names. Enough to read by, not a
-// parser (a string that spans lines isn't followed).
-function highlight(line) {
+// A light tokenizer, one line at a time: comments, strings, numbers, keywords and type names, and in markup tags,
+// attribute names and @directives. Enough to read by, not a parser (a string that spans lines isn't followed).
+const rest = /(\b\d+(?:[._]\d+)*\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/.source;
+const csharp = new RegExp(/(\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/.source + "|" + rest, "g");
+const markup = new RegExp(/(\/\/ .*$|@\*.*?(?:\*@|$))|("(?:[^"\\]|\\.)*")/.source + "|" + rest +
+  /|(<\/?[A-Za-z][\w-]*|\/?>(?=\s*$|<))|(@[A-Za-z]+(?::[A-Za-z]+)?(?=[ =(]))/.source, "g");
+function highlight(line, token) {
   const out = [];
-  const token = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b\d+(?:[._]\d+)*\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
   let last = 0;
   for (const m of line.matchAll(token)) {
     out.push(escape(line.slice(last, m.index)));
-    const [text, comment, str, num, word] = m;
-    const kind = comment ? "c" : str ? "s" : num ? "n" : keywords.has(word) ? "k" : /^[A-Z]/.test(word) ? "t" : "";
+    const [text, comment, str, num, word, tag, directive] = m;
+    const kind = comment ? "c" : tag ? "t" : directive ? "k" : str ? "s" : num ? "n" : keywords.has(word) ? "k" : /^[A-Z]/.test(word) ? "t" : "";
     out.push(kind ? `<span class="tok-${kind}">${escape(text)}</span>` : escape(text));
     last = m.index + text.length;
   }
@@ -79,17 +94,24 @@ function highlight(line) {
   return out.join("");
 }
 
-// The lines that make a virtual list, and the option lines of its initializer (up to the closing "};").
+// The lines of a virtual list's tag, with its options and slots, up to its closing tag.
 function listLines(lines) {
   const marked = new Set();
   const made = [];
+  const names = new Map();
   for (let i = 0; i < lines.length; i++) {
-    const m = /new (Virtual(?:List|Grid|Masonry)<[^>]+>)/.exec(lines[i]);
-    if (!m) continue;
-    made.push({ line: i, what: m[1] });
+    const named = /^@using (\w+) = NetWasm\.UI\.Contrib\.(Virtual\w+)<(?:\w+\.)*(\w+)>/.exec(lines[i]);
+    if (named) {
+      names.set(named[1], `${named[2]}<${named[3]}>`);
+      marked.add(i);
+    }
+
+    const m = /^\s*<(\w+) /.exec(lines[i]);
+    if (!m || !names.has(m[1])) continue;
+    made.push({ line: i, what: names.get(m[1]) });
     for (let j = i; j < lines.length; j++) {
       marked.add(j);
-      if (/^\s*};/.test(lines[j])) break;
+      if (lines[j].includes(`</${m[1]}>`)) break;
     }
   }
   return { marked, made };
@@ -105,14 +127,14 @@ async function show(name) {
   try {
     text = await source(name);
   } catch (e) {
-    pre.textContent = `Couldn't load ${name}.cs (${e.message}).`;
+    pre.textContent = `Couldn't load ${name} (${e.message}).`;
     return;
   }
   if (shown !== name) return;
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const { marked, made } = listLines(lines);
   pre.innerHTML = lines.map((l, i) =>
-    `<span class="code-line${marked.has(i) ? " mark" : ""}" id="code-${i + 1}"><span class="ln">${i + 1}</span>${highlight(l)}</span>`).join("");
+    `<span class="code-line${marked.has(i) ? " mark" : ""}" id="code-${i + 1}"><span class="ln">${i + 1}</span>${highlight(l, name.endsWith(".nwui") ? markup : csharp)}</span>`).join("");
   for (const use of made) {
     const item = document.createElement("li");
     const jump = document.createElement("button");
@@ -128,25 +150,25 @@ async function show(name) {
 }
 
 function activeDemo() {
-  return document.querySelector(".tab.on")?.textContent.trim() ?? "Feed";
+  return document.querySelector(".tab.on")?.textContent.trim() ?? "Feed"; // Also right while the menu shows instead.
 }
 
 function open() {
   const demo = activeDemo();
-  const page = files[demo] ?? "FeedPage";
+  const names = files[demo] ?? files.Feed;
   title.textContent = demo;
-  picker.replaceChildren(...[page, "DemoApp"].map(name => {
+  picker.replaceChildren(...[...names, ...shared].map(name => {
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.file = name;
-    b.textContent = `${name}.cs`;
-    b.title = name === "DemoApp" ? "The tabs and the helpers every demo shares" : "This demo";
+    b.textContent = name;
+    b.title = shared.includes(name) ? "The tabs and the helpers every demo shares" : "This demo";
     b.addEventListener("click", () => show(name));
     return b;
   }));
   panel.hidden = false;
   button.setAttribute("aria-expanded", "true");
-  show(page);
+  show(names[0]);
 }
 
 function hide() {
@@ -161,6 +183,9 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hid
 // Follow the tabs: a new demo while the panel is open shows its code.
 document.addEventListener("click", e => {
   if (!panel.hidden && e.target instanceof Element && e.target.closest(".tab")) requestAnimationFrame(open);
+});
+document.addEventListener("input", e => {
+  if (!panel.hidden && e.target instanceof Element && e.target.closest(".tab-menu")) requestAnimationFrame(open);
 });
 
 // The bar is the app's: put the button in it once it has rendered.

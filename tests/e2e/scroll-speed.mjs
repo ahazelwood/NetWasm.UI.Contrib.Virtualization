@@ -1,6 +1,6 @@
 // What scrolling costs in Chromium: the same steady wheel scrolling over each layout, and how long the browser spent on
 // it (script, layout, everything) per wheel step, with the frame times. Prints a table; there is no pass or fail, as the
-// numbers depend on the machine. About a minute.
+// numbers depend on the machine. About two minutes.
 //   node tests/e2e/scroll-speed.mjs [<playwright package folder>] <published app>
 import { serve, openDemo, playwright } from "./site.mjs";
 
@@ -11,10 +11,15 @@ const steps = 120, rounds = 3;
 const at = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
 console.log("| Demo | Items | Rows shown | Script ms/step | Layout ms/step | All work ms/step | Frame median | p95 | worst |");
 console.log("|---|--:|--:|--:|--:|--:|--:|--:|--:|");
-for (const [demo, items] of [["Feed", 10000], ["Page feed", 10000], ["Table", 100000], ["Grid", 20000], ["Masonry", 5000], ["Carousel", 10000], ["Contacts", 5026]]) {
+for (const [demo, items] of [["Feed", 10000], ["Page feed", 10000], ["Table", 100000], ["Grid", 20000], ["Masonry", 5000], ["Masonry", 50000], ["Carousel", 10000], ["Contacts", 5026]]) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await serve(page, args[args.length - 1]);
   await openDemo(page, demo);
+  if (items === 50000) {
+    // The demo has 5,000: add the rest at the end.
+    await page.getByLabel("Batch").fill("5000");
+    for (let i = 0; i < 9; i++) await page.getByRole("button", { name: "Append", exact: true }).click();
+  }
   await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");

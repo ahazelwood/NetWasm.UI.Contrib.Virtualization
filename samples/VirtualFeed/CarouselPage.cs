@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
@@ -15,83 +14,56 @@ public sealed record Slide(int Id, string Title, int Hue);
 /// 10,000 cards side by side in a horizontal <see cref="VirtualList{T}"/>, each as wide as its content, with gaps.
 /// Batches go in at the left or the right end, and the view holds where the user picks.
 /// </summary>
-public sealed class CarouselPage : Component
+public sealed partial class CarouselPage
 {
     private static readonly string[] Titles = ["Now", "Coming up next week", "Fresh", "Long reads for a quiet afternoon", "Short", "Picked for you"];
 
+    private readonly Signal<IReadOnlyList<Slide>> slides = new([]);
+    private readonly Signal<string> batch = new("5");
+    private readonly Signal<string> hold = new("None");
+    private readonly Signal<string> jump = new("5000");
+    private readonly Signal<ItemRange> range = new(ItemRange.Empty);
+    private readonly Signal<string> status = new(string.Empty);
+
     private int nextId;
 
-    protected override Node Build()
+    partial void OnInit() => slides.Value = Generate(10_000);
+
+    private void HoldAt(VirtualAnchorMode mode)
     {
-        var slides = new Signal<IReadOnlyList<Slide>>(Generate(10_000));
-        var batch = new Signal<string>("5");
-        var hold = new Signal<string>("None");
-        var jump = new Signal<string>("5000");
-        var range = new Signal<ItemRange>(ItemRange.Empty);
-        var status = new Signal<string>(string.Empty);
-
-        VirtualList<Slide>? list = null;
-        list = new VirtualList<Slide>
+        list.AnchorMode = mode;
+        if (mode != VirtualAnchorMode.None && list.Count > 0)
         {
-            Items = () => slides.Value,
-            Key = s => s.Id,
-            Orientation = VirtualOrientation.Horizontal,
-            Gap = 12,
-            EstimatedSize = s => 140 + (s.Title.Length * 6),
-            Overscan = 400,
-            InitialViewport = 900,
-            Label = "Cards",
-            Row = new Slot<Slide>(Card),
-            Attributes = [Class("feed carousel-list")],
-            OnRangeChanged = w => range.Value = w,
-        };
-        _ = new Effect(() => list.AnchorMode = Demo.Mode(hold.Value));
-
-        void Add(bool atStart)
-        {
-            var n = Math.Clamp(Demo.Number(batch.Value, 5), 1, 5000);
-            var copy = new List<Slide>(slides.Value);
-            copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
-            slides.Value = copy;
-            status.Value = $"added {n} at the {(atStart ? "left" : "right")} end";
+            // AnchorMode holds a view that is at the edge; going there first is up to the app.
+            var end = mode == VirtualAnchorMode.End;
+            list.ScrollToIndex(end ? list.Count - 1 : 0, end ? ScrollAlign.End : ScrollAlign.Start);
         }
-
-        return Div(
-            Class("page"),
-            Div(
-                Class("controls"),
-                Div(
-                    Class("bar"),
-                    Label("Batch ", Input(Class("num"), Spread(Bind(batch)))),
-                    Button(Type("button"), OnClick(() => Add(atStart: true)), "Prepend"),
-                    Button(Type("button"), OnClick(() => Add(atStart: false)), "Append"),
-                    Demo.HoldPicker(hold, start: "the left end", end: "the right end"),
-                    Label(" Go to ", Input(Class("num"), Spread(Bind(jump)))),
-                    Button(
-                        Type("button"),
-                        OnClick(() =>
-                        {
-                            var i = Demo.Number(jump.Value, 0);
-                            if (i >= 0 && i < list!.Count)
-                            {
-                                list.ScrollToIndex(i, ScrollAlign.Center);
-                                status.Value = $"jumped to {i}";
-                            }
-                        }),
-                        "Go")),
-                El("output", Attr("id", "hud"), Text(() =>
-                {
-                    var w = range.Value;
-                    return $"{slides.Value.Count} cards · rendering {w.First}–{w.Last} ({w.Count}) · {status.Value}";
-                }))),
-            Div(Class("row"), Style("width:100%;height:240px"), list));
     }
 
-    private static Content Card(Slide slide) => Div(
-        Class("slide"),
-        Style("background:hsl(" + slide.Hue.ToString(CultureInfo.InvariantCulture) + ",60%,85%)"),
-        Strong($"#{slide.Id}"),
-        P(slide.Title));
+    private void Add(bool atStart)
+    {
+        var n = Math.Clamp(Demo.Number(batch.Value, 5), 1, 5000);
+        var copy = new List<Slide>(slides.Value);
+        copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
+        slides.Value = copy;
+        status.Value = $"added {n} at the {(atStart ? "left" : "right")} end";
+    }
+
+    private void Jump()
+    {
+        var i = Demo.Number(jump.Value, 0);
+        if (i >= 0 && i < list.Count)
+        {
+            list.ScrollToIndex(i, ScrollAlign.Center);
+            status.Value = $"jumped to index {i}";
+        }
+    }
+
+    private string Hud()
+    {
+        var w = range.Value;
+        return $"{slides.Value.Count} cards · rendering {w.First}–{w.Last} ({w.Count}) · {status.Value}";
+    }
 
     private List<Slide> Generate(int count)
     {

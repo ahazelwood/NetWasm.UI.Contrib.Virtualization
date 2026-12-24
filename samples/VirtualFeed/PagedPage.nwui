@@ -1,0 +1,45 @@
+@using NetWasm.UI.Contrib
+@using PeopleList = NetWasm.UI.Contrib.VirtualList<VirtualFeed.Person>
+<div class="page">
+    <div class="bar">
+        <label>Delay
+            <select @bind="latency">
+                <option value="0">0 ms</option>
+                <option value="300">300 ms</option>
+                <option value="1000">1000 ms</option>
+                <option value="3000">3000 ms</option>
+            </select>
+        </label>
+        <label>Failures
+            <select @bind="failure">
+                <option value="0">0 %</option>
+                <option value="10">10 %</option>
+                <option value="50">50 %</option>
+                <option value="100">100 %</option>
+            </select>
+        </label>
+        <button type="button" @onclick="ServerAdds">Server adds 5 at the top + Refresh</button>
+        <label>Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+        <button type="button" @onclick="Jump">Go</button>
+    </div>
+    <output id="hud">@Hud()</output>
+    <div class="row" style="height:70vh">
+        <PeopleList @ref="list" class="feed paged indexed"
+                    ItemsProvider="@LoadPage"
+                    PageSize="@(50)"
+                    Key="@(p => p.Id)"
+                    DefaultSize="@(84)"
+                    Label="People"
+                    OnRangeChanged="@(w => range.Value = w)">
+            <template slot="Row" context="p">
+                <div class="person">
+                    <strong>@($"#{p.Id} {p.Name}")</strong>
+                    <span class="city">@($" · {p.City} · score {p.Score}")</span>
+                    <p>@p.Note</p>
+                </div>
+            </template>
+            <template slot="Placeholder" context="i"><div class="person placeholder">@($"Loading row {i}…")</div></template>
+            <template slot="EmptyContent"><p class="empty">The server has no rows.</p></template>
+        </PeopleList>
+    </div>
+</div>

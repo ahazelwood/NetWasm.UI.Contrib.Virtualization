@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
@@ -15,73 +16,50 @@ public sealed record ContactRow(string Key, string Text, bool IsHeader);
 /// of new contacts go in at the top or the end, and the view holds where the user picks; the letter bar jumps to a
 /// group.
 /// </summary>
-public sealed class ContactsPage : Component
+public sealed partial class ContactsPage
 {
     private static readonly string[] First = ["Ada", "Ben", "Cleo", "Dev", "Esme", "Femi", "Gus", "Hana", "Ivo", "Jun", "Kai", "Lena", "Milo", "Nia", "Omar", "Pia"];
+
+    private static readonly string[] Letters = Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).ToArray();
+
+    private readonly Signal<IReadOnlyList<ContactRow>> rows = new([]);
+    private readonly Signal<string> batch = new("20");
+    private readonly Signal<string> hold = new("None");
+    private readonly Signal<ItemRange> range = new(ItemRange.Empty);
+    private readonly Signal<string> status = new(string.Empty);
 
     private readonly Random random = new(11);
     private int nextGroup;
 
-    protected override Node Build()
+    partial void OnInit() => rows.Value = Contacts(5000);
+
+    private void HoldAt(VirtualAnchorMode mode)
     {
-        var rows = new Signal<IReadOnlyList<ContactRow>>(Contacts(5000));
-        var batch = new Signal<string>("20");
-        var hold = new Signal<string>("None");
-        var range = new Signal<ItemRange>(ItemRange.Empty);
-        var status = new Signal<string>(string.Empty);
-
-        VirtualList<ContactRow>? list = null;
-        list = new VirtualList<ContactRow>
+        list.AnchorMode = mode;
+        if (mode != VirtualAnchorMode.None && list.Count > 0)
         {
-            Items = () => rows.Value,
-            Key = r => r.Key,
-            IsGroupHeader = r => r.IsHeader,
-            EstimatedSize = r => r.IsHeader ? 32 : 44,
-            Label = "Contacts",
-            Row = new Slot<ContactRow>(r => r.IsHeader ? Div(Class("letter"), r.Text) : Div(Class("contact"), r.Text)),
-            Attributes = [Class("feed contacts-list")],
-            OnRangeChanged = w => range.Value = w,
-        };
-        _ = new Effect(() => list.AnchorMode = Demo.Mode(hold.Value));
-
-        void Add(bool atStart)
-        {
-            var n = Math.Clamp(Demo.Number(batch.Value, 20), 1, 2000);
-            var copy = new List<ContactRow>(rows.Value);
-            var group = Group("New " + (++nextGroup), n);
-            copy.InsertRange(atStart ? 0 : copy.Count, group);
-            rows.Value = copy;
-            status.Value = $"added a group of {n} at the {(atStart ? "top" : "end")}";
+            // AnchorMode holds a view that is at the edge; going there first is up to the app.
+            var end = mode == VirtualAnchorMode.End;
+            list.ScrollToIndex(end ? list.Count - 1 : 0, end ? ScrollAlign.End : ScrollAlign.Start);
         }
+    }
 
-        var letters = new Content[26];
-        for (var i = 0; i < 26; i++)
-        {
-            var letter = ((char)('A' + i)).ToString();
-            letters[i] = Button(
-                Type("button"),
-                Class("letter-jump"),
-                OnClick(() => status.Value = list!.ScrollToKey("h:" + letter) ? $"jumped to {letter}" : $"no {letter}"),
-                letter);
-        }
+    private void Add(bool atStart)
+    {
+        var n = Math.Clamp(Demo.Number(batch.Value, 20), 1, 2000);
+        var copy = new List<ContactRow>(rows.Value);
+        copy.InsertRange(atStart ? 0 : copy.Count, Group("New " + (++nextGroup), n));
+        rows.Value = copy;
+        status.Value = $"added a group of {n} at the {(atStart ? "top" : "end")}";
+    }
 
-        return Div(
-            Class("page"),
-            Div(
-                Class("controls"),
-                Div(
-                    Class("bar"),
-                    Label("Group of ", Input(Class("num"), Spread(Bind(batch)))),
-                    Button(Type("button"), OnClick(() => Add(atStart: true)), "Prepend"),
-                    Button(Type("button"), OnClick(() => Add(atStart: false)), "Append"),
-                    Demo.HoldPicker(hold)),
-                Div(Class("bar letters"), Spread(letters)),
-                El("output", Attr("id", "hud"), Text(() =>
-                {
-                    var w = range.Value;
-                    return $"{rows.Value.Count} rows · rendering {w.First}–{w.Last} ({w.Count}) · {status.Value}";
-                }))),
-            Div(Class("row"), Style("width:28rem;height:70vh"), list));
+    private void GoToLetter(string letter) =>
+        status.Value = list.ScrollToKey("h:" + letter) ? $"jumped to {letter}" : $"no {letter}";
+
+    private string Hud()
+    {
+        var w = range.Value;
+        return $"{rows.Value.Count} rows · rendering {w.First}–{w.Last} ({w.Count}) · {status.Value}";
     }
 
     private List<ContactRow> Contacts(int count)

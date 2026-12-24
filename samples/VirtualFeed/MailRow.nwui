@@ -1,0 +1,39 @@
+@* One mail. The markup is the same for both kinds: a reactive mail updates what shows it, a plain one is a new row. *@
+@using System
+<div class="@(Mail.Unread ? "mail unread" : "mail")">
+    <button type="button" class="star" @ref="star" aria-pressed="@(Mail.Starred ? "true" : "false")" aria-label="@("Star: " + Mail.Subject)" @onclick="() => OnFlag?.Invoke()">@(Mail.Starred ? "★" : "☆")</button>
+    <div class="mail-text">
+        <strong>@Mail.From</strong>
+        @if (Mail.Unread) {
+            <span class="new">New</span>
+        }
+        <div>@Mail.Subject</div>
+    </div>
+    <button type="button" @ref="read" aria-label="@((Mail.Unread ? "Mark read: " : "Mark unread: ") + Mail.Subject)" @onclick="() => OnRead?.Invoke()">@(Mail.Unread ? "Mark read" : "Mark unread")</button>
+    <button type="button" @ref="archive" aria-label="@("Archive: " + Mail.Subject)" @onclick="() => OnArchive?.Invoke()">Archive</button>
+</div>
+
+@event Action Flag;
+@event Action Read;
+@event Action Archive;
+@event Action Drawn;
+
+@code {
+    public IMail Mail { get; set; } = null!;
+
+    // The mail whose button gets the focus next, and which button: a plain mail that changed is a new row, and an
+    // archived one is gone, so the button that had the focus is too.
+    public Signal<(int Mail, string Button)?> FocusOn { get; set; } = null!;
+
+    partial void OnInit()
+    {
+        OnDrawn?.Invoke();
+        OnMount(() => new Effect(() =>
+        {
+            if (FocusOn.Value is { } next && next.Mail == Mail.Id)
+            {
+                (next.Button == "star" ? star : next.Button == "read" ? read : archive).Focus();
+            }
+        }));
+    }
+}

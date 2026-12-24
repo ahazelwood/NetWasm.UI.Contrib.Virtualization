@@ -1,0 +1,17 @@
+@* A pinned tile whose picture arrives a moment later, so the tile grows after it is first measured. *@
+<div class="pin">
+    @if (arrived.Value) {
+        <div class="swatch" style="height:@(Pin.PictureHeight)px;background:hsl(@Pin.Hue,50%,72%)"></div>
+    } else {
+        <div class="swatch loading" style="height:40px"></div>
+    }
+    <div class="caption">@($"#{Pin.Id} · {Pin.Note}")</div>
+</div>
+
+@code {
+    private readonly Signal<bool> arrived = new(false);
+
+    public Pin Pin { get; set; } = null!;
+
+    partial void OnInit() => After(300 + (Pin.Id % 5 * 120), () => arrived.Value = true);
+}

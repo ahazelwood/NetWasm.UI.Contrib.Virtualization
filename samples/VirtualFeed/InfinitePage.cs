@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using NetWasm.UI;
 using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
@@ -11,58 +13,43 @@ namespace VirtualFeed;
 /// A feed that loads 30 more posts as its end comes near, from a pretend server that can be told to fail: each load
 /// retries a bounded number of times, then a Retry row shows; it stops at 600 posts.
 /// </summary>
-public sealed class InfinitePage : Component
+public sealed partial class InfinitePage
 {
     private const int Limit = 600;
 
-    protected override Node Build()
+    private readonly Signal<IReadOnlyList<string>> posts = new(Batch(0, 30));
+    private readonly Signal<string> latency = new("600");
+    private readonly Signal<bool> failing = new(false);
+    private readonly Signal<int> loads = new(0);
+
+    // The list exists once the page is built: what is read from it waits for that.
+    private readonly Signal<bool> ready = new(false);
+
+    partial void OnInit() => OnMount(() => ready.Value = true);
+
+    private LoadState? Loader => ready.Value ? list.NearEndLoader?.State : null;
+
+    private async Task LoadMore(CancellationToken ct)
     {
-        var posts = new Signal<IReadOnlyList<string>>(Batch(0, 30));
-        var latency = new Signal<string>("600");
-        var failing = new Signal<bool>(false);
-        var loads = new Signal<int>(0);
-
-        VirtualList<string>? list = null;
-        list = new VirtualList<string>
+        loads.Value++;
+        await Demo.Delay(Demo.Number(latency.Peek(), 600), ct);
+        if (failing.Peek())
         {
-            Items = () => posts.Value,
-            Label = "Endless posts",
-            DefaultSize = 90,
-            Attributes = [Class("feed")],
-            Row = new Slot<string>(text => Div(Class("card"), P(text))),
-            OnNearEnd = async ct =>
-            {
-                loads.Value++;
-                await Demo.Delay(Demo.Number(latency.Peek(), 600), ct);
-                if (failing.Peek())
-                {
-                    throw new InvalidOperationException("The server is down.");
-                }
+            throw new InvalidOperationException("The server is down.");
+        }
 
-                var current = posts.Peek();
-                var next = new List<string>(current);
-                next.AddRange(Batch(current.Count, Math.Min(30, Limit - current.Count)));
-                posts.Value = next;
-            },
-            HasMore = () => posts.Value.Count < Limit,
-            NearEndThreshold = 600,
-            Footer = new Slot(() => Div(
-                Class("feed-footer"),
-                Text(() => posts.Value.Count >= Limit
-                    ? "That's everything."
-                    : list!.NearEndLoader?.State is LoadState.Loading or LoadState.Waiting ? "Loading more…" : string.Empty))),
-        };
-
-        return Div(
-            Class("page"),
-            Div(
-                Class("bar"),
-                Label("Delay ", Select(Spread(Bind(latency)), Option("0"), Option("600"), Option("2000")), " ms"),
-                Label(" ", Input(Type("checkbox"), Spread(Bind(failing))), " Server fails (3 attempts, then a Retry row)"),
-                Button(Type("button"), OnClick(() => list!.ScrollToIndex(list.Count - 1, ScrollAlign.End)), "To the end")),
-            El("output", Attr("id", "hud"), Text(() => $"{posts.Value.Count} of {Limit} posts · {loads.Value} load attempts · loader {list!.NearEndLoader?.State}")),
-            Div(Class("row"), Style("height:70vh"), list));
+        var current = posts.Peek();
+        var next = new List<string>(current);
+        next.AddRange(Batch(current.Count, Math.Min(30, Limit - current.Count)));
+        posts.Value = next;
     }
+
+    private string FooterText() =>
+        posts.Value.Count >= Limit ? "That's everything."
+        : Loader is LoadState.Loading or LoadState.Waiting ? "Loading more…"
+        : string.Empty;
+
+    private string Hud() => $"{posts.Value.Count} of {Limit} posts · {loads.Value} load attempts · loader {Loader}";
 
     private static List<string> Batch(int from, int count)
     {

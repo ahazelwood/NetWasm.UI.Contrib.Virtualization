@@ -1,0 +1,44 @@
+@* One post of the feed: text, long text that expands, or text with a picture that arrives late. *@
+@using System
+@using System.Globalization
+<div class="card" data-kind="@(Post.ImageHeight > 0 ? "image" : Post.Body.Length > 400 ? "long" : "text")">
+    <h2>@Post.Title</h2>
+    <div class="meta">@("#" + Num(Post.Id) + " · " + Post.Author)</div>
+    <p>@(IsLong && !IsOpen() ? Post.Body.Substring(0, 200) + "…" : Post.Body)</p>
+    @if (IsLong) {
+        <button type="button" class="toggle" aria-expanded="@(IsOpen() ? "true" : "false")" @onclick="() => OnFlip?.Invoke()">@(IsOpen() ? "Show less" : "Show more")</button>
+    }
+    @if (Post.ImageHeight > 0 && arrived.Value) {
+        <img src="@Picture()" alt="@("Picture of post " + Num(Post.Id))" height="@Num(Post.ImageHeight)" />
+    } else if (Post.ImageHeight > 0) {
+        <div class="loading"></div>
+    }
+</div>
+
+@event Action Flip;
+
+@code {
+    private readonly Signal<bool> arrived = new(false);
+
+    public Post Post { get; set; } = null!;
+    public Func<bool> IsOpen { get; set; } = () => false;
+
+    private bool IsLong => Post.Body.Length > 200;
+
+    partial void OnInit()
+    {
+        if (Post.ImageHeight > 0)
+        {
+            // The picture "loads" a moment after the card renders, as a real one over the network would.
+            After(400 + Post.Id % 7 * 150, () => arrived.Value = true);
+        }
+    }
+
+    private static string Num(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    // A flat coloured picture, so the sample needs no image files or network.
+    private string Picture() =>
+        "data:image/svg+xml;utf8," +
+        "%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='" + Num(Post.ImageHeight) + "'%3E" +
+        "%3Crect width='100%25' height='100%25' fill='hsl(" + Num(Post.Id * 37 % 360) + ",55%25,70%25)'/%3E%3C/svg%3E";
+}

@@ -163,6 +163,7 @@ const layouts = [
   { demo: "Feed", add: ["Prepend", "Append"], jump: true },
   { demo: "Page feed", add: ["Prepend", "Append"], jump: true },
   { demo: "Table", add: ["Prepend 10", "Append 10"], jumpButton: "Row 50,000" },
+  { demo: "Inbox", add: ["New mail", "Load 50 older"], jump: true },
   { demo: "Grid", add: ["Prepend", "Append"], jump: true },
   { demo: "Masonry", add: ["Prepend", "Append"], jump: true },
   { demo: "Carousel", add: ["Prepend", "Append"], jump: true, sideways: true },
@@ -202,29 +203,64 @@ async function edges(page, { demo, add: [prepend, append], sideways }) {
   await page.evaluate(() => t.mark());
   await stays(page, `${demo}: ${prepend} at the very start keeps the first item in place`, () => button(page, prepend).click());
 
-  // Held at the start: the new items come into view.
+  // Held at the start, picked in the middle of the list: the view goes there at once, and the new items come into view.
   await openDemo(page, demo);
-  await page.locator("main [data-hold]").selectOption("Start");
+  await wheel(page, sideways ? 0 : 3000, sideways ? 3000 : 0);
   await settle(page);
+  await page.locator("main [data-hold]").selectOption("Start");
+  const firstShows = () => page.waitForFunction(() => {
+    const first = t.items(t.scroller()).find(e => Number(e.dataset.index) <= 1);
+    const covered = document.querySelector(".controls.sticky")?.getBoundingClientRect().bottom ?? 0;
+    return first && t.place(first) > covered - 2 && t.place(first) < covered + innerHeight / 2;
+  }, null, { timeout: 1000 }).then(() => true, () => false);
+  check(`${name}: ${demo}: picking the start goes there at once`, await firstShows());
+  await settle(page);
+  check(`${name}: ${demo}: and stays there`, await firstShows());
   const before = await page.evaluate(() => t.position());
   await button(page, prepend).click();
   await settle(page);
   const after = await page.evaluate(() => t.position());
-  check(`${name}: ${demo}: held at the start, ${prepend} shows the new items`, Math.abs(after - before) <= slack, `${before} to ${after}`);
+  check(`${name}: ${demo}: held at the start, ${prepend} shows the new items`, Math.abs(after - before) <= slack && await firstShows(), `${before} to ${after}`);
 
-  // Held at the end.
+  // Held at the end, picked in the middle again.
+  await wheel(page, sideways ? 0 : 3000, sideways ? 3000 : 0);
+  await settle(page);
   await page.locator("main [data-hold]").selectOption("End");
-  await page.evaluate(() => {
-    const s = t.scroller();
-    s.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
-    if (getComputedStyle(s).overflowY === "visible") scrollTo(0, scrollY + s.getBoundingClientRect().bottom - innerHeight);
-    else s.scrollTo({ top: s.scrollHeight, left: s.scrollWidth });
-  });
+  const atEnd = () => page.waitForFunction(() => Math.abs(t.toEnd()) <= 2, null, { timeout: 1000 }).then(() => true, () => false);
+  check(`${name}: ${demo}: picking the end goes there at once`, await atEnd());
   await settle(page);
-  await button(page, append).click();
+  check(`${name}: ${demo}: and stays there too`, await atEnd(), `${(await page.evaluate(() => t.toEnd())).toFixed(1)}px from it`);
+  for (const time of ["", " again"]) {
+    await button(page, append).click();
+    await settle(page);
+    const left = await page.evaluate(() => t.toEnd());
+    check(`${name}: ${demo}: held at the end, ${append}${time} stays at the end`, Math.abs(left) <= 2, `${left.toFixed(1)}px from it`);
+  }
+}
+
+// After items came in at both ends, "Go" takes the index an item has now, which the item also shows.
+async function goes(page, { demo, add: [prepend, append], sideways }) {
+  await openDemo(page, demo);
   await settle(page);
-  const left = await page.evaluate(() => t.toEnd());
-  check(`${name}: ${demo}: held at the end, ${append} stays at the end`, Math.abs(left) <= 2, `${left.toFixed(1)}px from it`);
+  for (const index of [1200, 7, 3001, 1]) {
+    await button(page, append).click();
+    await button(page, prepend).click();
+    await page.getByLabel("Go to index").fill(String(index));
+    await button(page, "Go").click();
+    await settle(page);
+    const at = await page.evaluate(([i, sideways]) => {
+      const covered = document.querySelector(".controls.sticky")?.getBoundingClientRect().bottom ?? 0;
+      const e = t.items(t.scroller()).find(e => e.dataset.index === String(i));
+      if (!e) return null;
+      // The carousel puts the card in the middle, or as near to it as its left end allows; the others put the item first.
+      const s = t.scroller(), middle = s.clientWidth / 2 - e.offsetWidth / 2, place = t.place(e);
+      const wanted = !sideways ? covered : s.scrollLeft === 0 ? Math.min(place, middle) : middle;
+      return { from: place - wanted, shows: getComputedStyle(e, "::after").content };
+    }, [index, sideways]);
+    check(`${name}: ${demo}: after items were added at both ends, Go to index ${index} shows that item ${sideways ? "in the middle" : "first"}`,
+      at !== null && at.from > -3 && at.from < 30, at ? `${at.from.toFixed(1)}px from there` : "it isn't rendered");
+    check(`${name}: ${demo}: and the item says its index`, at !== null && at.shows.includes("index"), at?.shows);
+  }
 }
 
 // The parts: independent of each other, so one that throws is one failed check and the others still report.
@@ -233,6 +269,7 @@ const job = (label, run, options) => { if (!only || label.includes(only)) jobs.p
 for (const layout of layouts) {
   job(`${layout.demo}: what is on screen stays`, page => holdsStill(page, layout));
   job(`${layout.demo}: at the edges`, page => edges(page, layout));
+  if (layout.jump) job(`${layout.demo}: goes to an index`, page => goes(page, layout));
 }
 
 job("The frame check itself: one wrong frame is seen", async page => {
@@ -256,6 +293,8 @@ job("The frame check itself: one wrong frame is seen", async page => {
 
 job("Paged data", async page => {
   await openDemo(page, "Paged data");
+  const hud = await page.locator("#hud").textContent();
+  check("Paged data: the demo opens with its first page, not on failures", / 0 failed /.test(hud), hud);
   await page.locator("main select").nth(1).selectOption("0");
   await button(page, "Go").click();
   await page.waitForFunction(() => t.items(t.scroller()).some(e => e.dataset.index === "50000" && /#\d+/.test(e.textContent)), null, { timeout: 10000 });
@@ -263,6 +302,48 @@ job("Paged data", async page => {
   await page.evaluate(() => t.mark());
   await stays(page, "Paged data: Refresh after rows were added at the top finds the row read again", () =>
     button(page, "Server adds 5 at the top + Refresh").click());
+});
+
+// What the demo is there to show: a reactive mail changes on its own, a plain one takes a new list and a new row; and
+// with either the focus and the place stay.
+job("Inbox: changes", async page => {
+  await openDemo(page, "Inbox");
+  await page.getByLabel("Go to index").fill("300");
+  await button(page, "Go").click();
+  await settle(page);
+  const row = index => page.locator(`article[data-index="${index}"]`);
+  const focus = () => page.evaluate(() => [document.activeElement.closest("article")?.dataset.index, document.activeElement.textContent.trim()].join(" "));
+  for (const [kind, redrawn, read] of [["reactive", 0, "no"], ["plain", 1, "yes"]]) {
+    await page.locator("[data-kind]").selectOption(kind);
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: choosing the kind keeps the place`, await row(300).isVisible());
+    await page.evaluate(() => t.mark());
+    const cost = () => page.locator("#cost").textContent();
+
+    await row(302).getByRole("button", { name: "Star" }).focus();
+    await page.keyboard.press("Enter");
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: a star redraws ${redrawn} rows`, await cost() === `Star: rows redrawn: ${redrawn} · list read again: ${read}`, await cost());
+    check(`${name}: Inbox: ${kind}: and shows`, await row(302).locator(".star").getAttribute("aria-pressed") === "true");
+    check(`${name}: Inbox: ${kind}: and keeps the focus`, await focus() === "302 ★", await focus());
+
+    const was = await row(303).locator(".new").count();
+    await row(303).getByRole("button", { name: /^Mark/ }).focus();
+    await page.keyboard.press("Enter");
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: reading a mail redraws ${redrawn} rows`, (await cost()).startsWith(`Read: rows redrawn: ${redrawn} `), await cost());
+    check(`${name}: Inbox: ${kind}: and shows`, await row(303).locator(".new").count() === 1 - was);
+    check(`${name}: Inbox: ${kind}: and keeps the focus`, (await focus()).startsWith("303 Mark"), await focus());
+
+    const next = await row(304).locator(".mail-text div").textContent();
+    await row(303).getByRole("button", { name: "Archive" }).focus();
+    await page.keyboard.press("Enter");
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: archiving goes on to the next mail`, await focus() === "303 Archive" && await row(303).locator(".mail-text div").textContent() === next, await focus());
+    check(`${name}: Inbox: ${kind}: nothing above it moved`, (await page.evaluate(() => t.moved())).worst < 1);
+    // Back to where the next kind starts.
+    await row(302).getByRole("button", { name: "Star" }).click();
+  }
 });
 
 job("Infinite", async page => {
@@ -346,10 +427,12 @@ async function audit(p, label) {
     .then(r => r.violations.map(v => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(", ")}`)));
   check(`${name}: ${label}: no accessibility violations`, found.length === 0, found.join("; "));
 }
-const all = ["Feed", "Page feed", "Paged data", "Infinite", "Table", "Chat", "Grid", "Masonry", "Carousel", "Contacts"];
+const all = ["Feed", "Page feed", "Paged data", "Infinite", "Table", "Chat", "Inbox", "Grid", "Masonry", "Carousel", "Contacts"];
 for (const demo of all) {
   job(`${demo}: accessibility`, async page => {
     await openDemo(page, demo);
+    const blank = await page.evaluate(() => [...document.querySelectorAll("select")].filter(s => s.selectedIndex < 0).length);
+    check(`${name}: ${demo}: every drop-down shows what is chosen`, blank === 0, `${blank} blank`);
     await settle(page, 1500);
     await audit(page, demo);
   });
@@ -364,6 +447,37 @@ for (const [width, height] of [[1100, 800], [820, 1000], [375, 760]]) job(`at ${
   }
 });
 
+// The tabs show whole, or the menu does with every demo in it.
+job("demo picker", async page => {
+  await openDemo(page, "Feed");
+  for (const width of [1440, 1100, 1074, 1070, 875, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    const cut = await page.evaluate(names => {
+      const menu = document.querySelector(".tab-menu"), tabs = document.querySelector(".tabs");
+      const inWindow = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; };
+      if (!inWindow(document.querySelector(".code-toggle"))) return "the Code button is cut off";
+      if (inWindow(menu)) return [...menu.options].map(o => o.text).join() === names.join() ? null : "the menu lacks a demo";
+      return tabs.scrollWidth <= tabs.clientWidth ? null : `tabs cut off: ${tabs.scrollWidth} in ${tabs.clientWidth}px`;
+    }, all);
+    check(`${name}: at ${width}px every demo can be picked`, cut === null, cut ?? "");
+  }
+});
+
+job("code panel", async page => {
+  for (const demo of all) {
+    await openDemo(page, demo);
+    await page.locator(".code-toggle").click();
+    const shown = [];
+    for (const file of await page.locator(".code-files button").all()) {
+      await file.click();
+      await page.waitForFunction(() => document.querySelector(".code-text").textContent !== "Loading…");
+      shown.push(await page.evaluate(() => ({ text: document.querySelector(".code-text").textContent, marks: document.querySelectorAll(".code-line.mark").length })));
+    }
+    check(`${name}: ${demo}: the code panel shows the list's markup first`, /= NetWasm\.UI\.Contrib\.Virtual(List|Grid|Masonry)</.test(shown[0].text) && shown[0].marks > 5, `${shown[0].marks} lines marked`);
+    check(`${name}: ${demo}: and every other file`, shown.length >= 4 && shown.every(s => s.text.length > 200 && !s.text.startsWith("Couldn't")), shown.map(s => s.text.length).join());
+  }
+});
+
 // ---- Right to left
 
 job("Carousel, right to left", async rtl => {
@@ -375,6 +489,54 @@ job("Carousel, right to left", async rtl => {
   });
   check(`${name}: right to left, the carousel starts at the right edge`, start >= 0 && start < 20, `${start}px from it`);
 }, { rtl: true });
+// Where a lane of the masonry has a hole in the view (null when none has): more than the gap of 10px between two tiles, or
+// a lane that starts below the view's top or ends above its bottom.
+const hole = page => page.evaluate(() => {
+  const s = t.scroller(), lanes = {};
+  for (const e of t.items(s)) {
+    const top = t.place(e);
+    (lanes[e.dataset.lane] ??= []).push({ index: Number(e.dataset.index), top, bottom: top + e.getBoundingClientRect().height });
+  }
+  if (Object.keys(lanes).length < 2) return "fewer than 2 lanes";
+  for (const [lane, tiles] of Object.entries(lanes)) {
+    let reached = 0;
+    for (const tile of tiles.sort((a, b) => a.top - b.top)) {
+      if (tile.top - reached > 12 && tile.top < s.clientHeight && reached >= 0) return JSON.stringify({ lane, reached, tile });
+      reached = Math.max(reached, tile.bottom);
+    }
+    if (reached < s.clientHeight - 12) return JSON.stringify({ lane, reached, end: s.clientHeight });
+  }
+  return null;
+});
+job("Masonry: 20,000 tiles", async page => {
+  await openDemo(page, "Masonry");
+  await page.getByLabel("Batch").fill("5000");
+  for (let i = 0; i < 3; i++) await button(page, "Append").click();
+  await settle(page);
+
+  // Straight to the middle, as dragging the scrollbar does, then up and down through tiles never seen.
+  await page.evaluate(() => { const s = t.scroller(); s.dispatchEvent(new PointerEvent("pointerdown")); s.scrollTop = s.scrollHeight / 2; });
+  await settle(page);
+  let found = await hole(page);
+  check(`${name}: Masonry: 20,000 tiles: the middle has no hole`, found === null, found ?? "");
+  for (const down of [-1500, -1500, 2500]) {
+    await wheel(page, down);
+    await settle(page);
+    found = await hole(page);
+    check(`${name}: Masonry: 20,000 tiles: nor after scrolling ${down}px from there`, found === null, found ?? "");
+  }
+  await page.getByLabel("Batch").fill("10");
+  await page.evaluate(() => t.mark());
+  await stays(page, "Masonry: 20,000 tiles: Prepend in the middle keeps every tile in place", () => button(page, "Prepend").click());
+
+  // Twice: the pictures there load only once the end is shown, and make it longer.
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => { const s = t.scroller(); s.dispatchEvent(new PointerEvent("pointerdown")); s.scrollTop = s.scrollHeight; });
+    await settle(page);
+  }
+  check(`${name}: Masonry: 20,000 tiles: the end shows the last tile`, await page.evaluate(() => t.items(t.scroller()).some(e => e.dataset.index === "20009")));
+});
+
 job("Masonry, right to left", async rtl => {
   await holdsStill(rtl, layouts.find(l => l.demo === "Masonry"), " (right to left)");
   const lanes = await rtl.evaluate(() => {

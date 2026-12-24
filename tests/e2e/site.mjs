@@ -32,7 +32,12 @@ export async function serve(page, dir, { rtl = false } = {}) {
 export async function openDemo(page, title) {
   await page.goto(origin);
   await page.waitForSelector("[data-virtual-list]", { timeout: 30000 });
-  if (title !== "Feed") await page.getByRole("button", { name: title, exact: true }).first().click();
+  if (title !== "Feed") {
+    // Narrow windows have a menu in place of the tabs.
+    const menu = page.locator(".tab-menu");
+    if (await menu.isVisible()) await menu.selectOption({ label: title });
+    else await page.getByRole("button", { name: title, exact: true }).first().click();
+  }
   await page.waitForFunction(t => document.querySelector(".tab.on")?.textContent === t
     && document.querySelector("[data-virtual-list], [data-virtual-masonry]")?.querySelector("[data-index]"), title, { timeout: 30000 });
 }
