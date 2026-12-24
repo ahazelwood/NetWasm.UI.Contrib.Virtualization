@@ -11,6 +11,9 @@ First version, for NetWasm.UI 0.23.0 or later.
 - `VirtualList<T>`: items of any size, down or sideways, in a box, in the page or as table rows; paged data, load-more
   with bounded retries, sticky group headers, fast-scroll placeholders, a saved place.
 - `VirtualGrid<T>`: columns that follow the width.
-- `VirtualMasonry<T>`: items of different heights in the shortest column.
+- `VirtualMasonry<T>`: items of different heights in the shortest column. Only the items around the view are placed, so
+  scrolling costs the same however many there are.
 - What is on screen stays still when items are added, removed or resized (`VirtualAnchorMode`).
+- Works with plain items and with reactive ones, whose changes update the page without the list being read again, and with
+  lists that change in place and tell their readers.
 - The ARIA feed pattern with its keys, and right-to-left placement.

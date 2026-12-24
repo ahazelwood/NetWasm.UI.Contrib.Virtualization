@@ -5,12 +5,21 @@ using static NetWasm.UI.Html;
 
 namespace NetWasm.UI.Contrib.Virtual.Tests;
 
-/// <summary>The code in README.md and docs/guide.md, so that what they show compiles and renders.</summary>
-public class DocsSnippets
+/// <summary>The code in README.md, docs/guide.md and docs/reactive-lists.md, so that what they show compiles and renders.</summary>
+public partial class DocsSnippets
 {
     public sealed record Post(int Id, string Title, string Body);
 
     public sealed record Person(int Id, string Name);
+
+    public sealed record PlainMail(int Id, string Subject, bool Unread);
+
+    public sealed partial class ReactiveMail(int id, string subject)
+    {
+        public int Id => id;
+        public string Subject => subject;
+        [Reactive] public partial bool Unread { get; set; }
+    }
 
     private sealed record PeoplePage(IReadOnlyList<Person> People, int Total);
 
@@ -38,6 +47,43 @@ public class DocsSnippets
 
         Assert.Equal("Posts", r.Find(".feed [role=feed]").GetAttribute("aria-label"));
         Assert.Equal("One", r.Find("article h3").Text);
+    }
+
+    [Fact]
+    public void The_reactive_pages_plain_items()
+    {
+        var mails = new Signal<IReadOnlyList<PlainMail>>([new PlainMail(1, "One", true), new PlainMail(2, "Two", true)]);
+        void MarkRead(PlainMail mail)
+        {
+            var next = new List<PlainMail>(mails.Value);
+            next[next.IndexOf(mail)] = mail with { Unread = false };
+            mails.Value = next;
+        }
+
+        using var r = TestRenderer.Render(new VirtualList<PlainMail>
+        {
+            Items = () => mails.Value,
+            Key = m => m.Id,
+            Row = new Slot<PlainMail>(m => Button(OnClick(() => MarkRead(m)), m.Unread ? "unread" : "read")),
+        });
+        r.Click(r.FindAll("article button")[1]);
+
+        Assert.Equal(["unread", "read"], r.FindAll("article button").Select(b => b.Text));
+    }
+
+    [Fact]
+    public void The_reactive_pages_reactive_items()
+    {
+        IReadOnlyList<ReactiveMail> mails = [new ReactiveMail(1, "One") { Unread = true }, new ReactiveMail(2, "Two") { Unread = true }];
+        using var r = TestRenderer.Render(new VirtualList<ReactiveMail>
+        {
+            Items = () => mails,
+            Key = m => m.Id,
+            Row = new Slot<ReactiveMail>(m => Button(OnClick(() => m.Unread = false), Text(() => m.Unread ? "unread" : "read"))),
+        });
+        r.Click(r.FindAll("article button")[1]);
+
+        Assert.Equal(["unread", "read"], r.FindAll("article button").Select(b => b.Text));
     }
 
     [Fact]

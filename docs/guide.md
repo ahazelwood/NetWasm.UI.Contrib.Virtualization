@@ -1,6 +1,11 @@
 # Guide
 
-The examples assume `using NetWasm.UI.Contrib;` and `using static NetWasm.UI.Html;`.
+The examples are in C# and assume `using NetWasm.UI.Contrib;` and `using static NetWasm.UI.Html;`. In a `.nwui` template
+a `@using` line names the list with its item type (`@using PostList = NetWasm.UI.Contrib.VirtualList<MyApp.Post>`),
+every option is an attribute of the same name (`Gap="@(8)"`, `OnNearEnd="@LoadMore"`), every slot a `<template>`
+(`<template slot="Row" context="post">`), and `@ref="list"` gives the list for its methods. The
+[example app](https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual/tree/main/samples/VirtualFeed) is written that way:
+each demo is a `.nwui` file with its C# beside it.
 
 ## Items
 
@@ -12,7 +17,8 @@ itself is the key, which suits records and other values that compare by content,
 the scrollbar moves while the user scrolls. Nothing breaks when it is wrong; an estimate that isn't a positive number is
 replaced by `DefaultSize`.
 
-For a list changed in place, call `Refresh()`.
+For an ordinary list changed in place, call `Refresh()`. Items whose properties are signals update on screen without
+the list being read again: see [Reactive items, or plain ones](reactive-lists.md).
 
 ## Paged data
 
@@ -78,7 +84,8 @@ pictures load; another number of lanes places them all again.
 
 When items are added above the view, or turn out taller than estimated there, every lane on screen stays where it is.
 The lanes rarely get the same amount, so the shorter ones start a little lower at the very top of the masonry, until the
-next jump or a view held at the start.
+next jump or a view held at the start. Where the scrollbar is dragged to in a long masonry, the lanes start level a few
+tiles above the view.
 
 ## Accessibility
 
@@ -89,8 +96,8 @@ next jump or a view held at the start.
   it, and with a `Label` it is a named region.
 - Page Down and Page Up move focus to the next and previous article, rendering one that isn't yet. An article that isn't
   wholly in view goes to the start of it, and the focused one stays put while others load around it, until the user
-  scrolls. `FeedKeys = false` turns that off, for items that hold a text area. Ctrl+Home and Ctrl+End move focus to `BeforeFeed` and `AfterFeed` when
-  they are set.
+  scrolls. `FeedKeys = false` turns that off, for items that hold a text area. Ctrl+Home and Ctrl+End move focus to
+  `BeforeFeed` and `AfterFeed` when they are set.
 - An item that has focus stays in the document while it is scrolled out of view, and keeps its focus when items are
   added before it.
 - The error row is an alert. `aria-busy` is true while a load runs.
@@ -114,6 +121,5 @@ A server render shows the first items, for `InitialViewport` (and `InitialWidth`
   lose what they kept in themselves (an open menu, typed text). Keep such state outside the cell. Rows of a list and
   tiles of a masonry are kept.
 - Find-in-page finds only what is rendered.
-- A change of `Items` costs time in proportion to their number. Scrolling a list or a grid doesn't; scrolling a masonry
-  does when new tiles report their sizes. 5,000 tiles are no trouble ([measured](speed.md)); for tens of thousands, use a
-  grid.
+- A change of `Items`, and a masonry's jump to an item, cost time in proportion to their number;
+  [scrolling doesn't](speed.md).

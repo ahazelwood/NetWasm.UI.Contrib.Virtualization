@@ -26,8 +26,8 @@ file server, or run `node tools/serve.mjs artifacts/VirtualFeed`.
 - **Pay to play.** An optional part is a class derived from `GroupFeature`, `PageFeature` or `NearEndFeature`, created
   only in the setter that turns it on, so an app without it doesn't download it. CI checks that, and
   `size-budget.json`, with `samples/SizeProbe`.
-- **No work per scroll in proportion to the number of items.** Every retry and every correction has a limit. One known
-  exception: a masonry places all its items again when new tiles report their sizes ([docs/speed.md](docs/speed.md)).
+- **No work per scroll in proportion to the number of items**, and never quadratic work. Every retry and every correction
+  has a limit.
 - **No JavaScript in the package**, and only public NetWasm.UI API.
 - Left comes before top in every NetWasm.UI scroll call. All are doubles, so a swapped pair compiles:
   `ScrollArgumentTests` uses different numbers for each.

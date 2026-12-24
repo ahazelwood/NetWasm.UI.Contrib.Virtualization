@@ -65,7 +65,7 @@ jobs:
 
       - name: What each part adds to an app
         run: |
-          for probe in None List ListNearEnd ListGroups ListPaged Grid Masonry All; do
+          for probe in None List ListReactive ListNearEnd ListGroups ListPaged Grid Masonry All; do
             dotnet publish samples/SizeProbe -p:Probe=$probe $SAMPLE_ARGS -o "$RUNNER_TEMP/probes/$probe"
           done
           node tools/probe-sizes.mjs "$RUNNER_TEMP/probes" --budget size-budget.json
