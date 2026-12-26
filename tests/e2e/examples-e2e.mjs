@@ -449,6 +449,25 @@ async function audit(p, label) {
   check(`${name}: ${label}: no accessibility violations`, found.length === 0, found.join("; "));
 }
 const all = Object.keys(examples);
+job("the timing strip", async page => {
+  await openOverview(page, app);
+  // In each frame, so just before it is drawn: a strip that came later would move the demo under it.
+  await page.evaluate(() => {
+    window.late = new Set();
+    const frame = () => {
+      if (document.querySelector("[data-timing]:empty")) late.add(document.querySelector("h1").textContent);
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  for (const demo of all) {
+    await page.locator(".examples-nav").getByRole("link", { name: demo, exact: true }).click();
+    await showsDemo(page, demo);
+    await page.waitForTimeout(100);
+  }
+  const late = await page.evaluate(() => [...window.late]);
+  check(`${name}: the timing strip has its place before a page is drawn`, late.length === 0, `late on ${late.join(", ")}`);
+});
 const tooWide = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 // What sticks out furthest on the right, for the message of a check that fails.
 const widest = page => page.evaluate(() => {

@@ -102,6 +102,15 @@ function line(name, numbers) {
   return [label, ` ${numbers}`];
 }
 
+// Each example page has a place of its own for the strip. It goes there before the page is first drawn: any later, it
+// would push the demo down, and away from under a pointer that is about to press something.
+function settle() {
+  const place = document.querySelector("[data-timing]");
+  if (place && panel.parentNode !== place) place.append(panel);
+}
+new MutationObserver(settle).observe(document.body, { childList: true, subtree: true });
+settle();
+
 function render() {
   const list = watch();
   const t = now();
@@ -113,9 +122,6 @@ function render() {
   const rows = list ? list.querySelectorAll("[data-index]").length : 0;
   const nodes = list ? list.getElementsByTagName("*").length : 0;
   const heap = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + " MB" : "n/a";
-  // Each example page has a place of its own for the strip.
-  const place = document.querySelector("[data-timing]");
-  if (place && panel.parentNode !== place) place.append(panel);
   if (!hidden) {
     text.replaceChildren(
       ...line("frames", `${f ? (1000 / f.med).toFixed(0) : "–"} fps · median ${ms(f?.med)} · p95 ${ms(f?.p95)} · worst ${ms(f?.max)} ms · ${long} over 50 ms\n`),
