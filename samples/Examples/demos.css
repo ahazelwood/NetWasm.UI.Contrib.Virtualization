@@ -28,10 +28,10 @@
 .live-body button.quiet:hover { color: var(--text); background: var(--surface-2); }
 .live-body select, .live-body input:not([type=checkbox]) { min-height: 2rem; max-width: 100%; background: var(--bg); border: 1px solid #5a5a80; border-radius: 8px; padding: .3rem .5rem; }
 .live-body select:hover, .live-body input:not([type=checkbox]):hover { border-color: #8585b0; }
-.live-body input.num { width: 5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.live-body input.num { width: 5rem; text-align: end; font-variant-numeric: tabular-nums; }
 .seg { display: inline-flex; }
-.live-body .seg > button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
-.live-body .seg > button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.live-body .seg > button:not(:first-child) { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
+.live-body .seg > button:not(:last-child) { border-start-end-radius: 0; border-end-end-radius: 0; }
 .live-body .seg > button:hover, .live-body .seg > button:focus-visible { position: relative; z-index: 1; }
 #hud, #cost { display: block; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .84rem; padding: .4rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 
@@ -41,12 +41,12 @@
 /* A height of its own: numbers that wrap would move the demo below. */
 #timing .timing-text { height: 4.65em; }
 #timing b { color: var(--accent-2); font-weight: 600; }
-#timing .timing-toggle { order: 1; margin-left: auto; font: 600 .78rem var(--sans); color: var(--text); background: var(--surface-2); border: 1px solid #45456a; border-radius: 7px; padding: .25rem .6rem; cursor: pointer; }
+#timing .timing-toggle { order: 1; margin-inline-start: auto; font: 600 .78rem var(--sans); color: var(--text); background: var(--surface-2); border: 1px solid #45456a; border-radius: 7px; padding: .25rem .6rem; cursor: pointer; }
 #timing .timing-toggle:hover { background: #2a2a45; border-color: #6d6d9c; }
 #timing.hidden .timing-text { display: none; }
 
 /* The boxes the lists scroll in */
-.row { max-width: 100%; transition: margin-left .2s; }
+.row { max-width: 100%; transition: margin-inline-start .2s; }
 .feed, .table-list { height: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
 .feed:focus-visible, .table-list:focus-visible { outline-offset: -2px; }
 /* Spacing inside the row (padding), not margins: rows are measured by their border box. */
@@ -57,7 +57,7 @@
 /* "Shift layout": a banner opens above the list and the list moves right, so it changes place without a resize. */
 .shift { height: 0; transition: height .2s; background: var(--accent-soft); border-radius: 8px; }
 .shift.on { height: 4rem; }
-.row.shifted { margin-left: min(6rem, 12vw); max-width: calc(100% - min(6rem, 12vw)); }
+.row.shifted { margin-inline-start: min(6rem, 12vw); max-width: calc(100% - min(6rem, 12vw)); }
 /* Each item's index now, which is what "Go to index" takes: an item's own number stays when others are added before it,
    and its index doesn't. The list keeps data-index up to date. Not under a fast-scroll placeholder, which has the card's
    whole height. */
@@ -117,12 +117,12 @@
 
 /* Table */
 .table-list table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-.table-list th, .table-list td { padding: .4rem .6rem; text-align: left; vertical-align: top; }
+.table-list th, .table-list td { padding: .4rem .6rem; text-align: start; vertical-align: top; }
 .table-list th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
 .table-list td { border-bottom: 1px solid var(--border); }
 .table-list td:last-child { max-width: 18rem; }
 .table-list td:not(:last-child) { white-space: nowrap; }
-.table-list thead tr::after, .table-list tr[data-index]::after { display: table-cell; padding: .4rem .6rem; text-align: right; }
+.table-list thead tr::after, .table-list tr[data-index]::after { display: table-cell; padding: .4rem .6rem; text-align: end; }
 .table-list thead tr::after { content: "Index"; position: sticky; top: 0; background: var(--surface-2); font-weight: bold; z-index: 1; }
 .table-list tr[data-index]::after { content: attr(data-index); border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; }
 

@@ -603,6 +603,49 @@ job("wide: the source beside the demo", async page => {
 
 // ---- Right to left
 
+// The whole site mirrored, on a wide window and on a phone: the sidebar on the right, nothing sticking out, no
+// accessibility fault, and the way to the far end and back.
+for (const demo of all) job(`${demo}, right to left`, async rtl => {
+  await openDemo(rtl, demo);
+  await sources(rtl);
+  const order = await rtl.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    return { nav: box(".examples-nav").left, main: box(".examples-main").right, code: getComputedStyle(document.querySelector(".code pre")).direction };
+  });
+  check(`${name}: ${demo}, right to left: the examples are on the right, and code still reads from the left`, order.nav >= order.main && order.code === "ltr", JSON.stringify(order));
+  await settle(rtl);
+  await audit(rtl, `${demo}, right to left`);
+  for (const [width, height] of [[1440, 1000], [375, 760]]) {
+    await rtl.setViewportSize({ width, height });
+    await settle(rtl, 300);
+    const over = await tooWide(rtl);
+    check(`${name}: ${demo}, right to left at ${width}px: the page doesn't scroll sideways`, over <= 0, `${over}px too wide`);
+    const list = await rtl.evaluate(() => { const r = t.scroller().getBoundingClientRect(); return { width: r.width, left: r.left, right: innerWidth - r.right }; });
+    check(`${name}: ${demo}, right to left at ${width}px: the list has room and is whole`, list.width >= Math.min(270, width * .75) && list.left >= 0 && list.right >= 0, JSON.stringify(list));
+  }
+}, { rtl: true });
+job("Table, right to left", async rtl => {
+  await holdsStill(rtl, layouts.find(l => l.demo === "Table"), " (right to left)");
+  const cells = await rtl.evaluate(() => [...document.querySelectorAll("tr[data-index] td")].slice(0, 2).map(c => c.getBoundingClientRect().left));
+  check(`${name}: right to left, a table's columns run from the right`, cells[0] > cells[1], cells.join(", "));
+}, { rtl: true });
+// An app that changes its language while it is open: the lists on the page turn round without being made again.
+for (const demo of ["Carousel", "Masonry", "Grid", "Feed"]) job(`${demo}, turned round while open`, async page => {
+  await openDemo(page, demo);
+  for (const dir of ["rtl", "ltr"]) {
+    await page.evaluate(d => { document.documentElement.dir = d; }, dir);
+    await settle(page, 300);
+    await page.getByLabel("Go to index").fill(dir === "rtl" ? "700" : "300");
+    await button(page, "Go").first().click();
+    await settle(page);
+    const wanted = dir === "rtl" ? 700 : 300;
+    const at = await page.evaluate(i => {
+      const e = t.items(t.scroller()).find(x => Number(x.dataset.index) === i);
+      return e ? t.place(e) : null;
+    }, wanted);
+    check(`${name}: ${demo}: a jump finds its item after the page turned to ${dir}`, at !== null && at > -slack && at < 300, `item ${wanted} is at ${at}`);
+  }
+});
 job("Carousel, right to left", async rtl => {
   await holdsStill(rtl, layouts.find(l => l.demo === "Carousel"), " (right to left)");
   await openDemo(rtl, "Carousel");

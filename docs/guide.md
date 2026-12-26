@@ -372,7 +372,12 @@ A masonry is always vertical, in a box of its own.
 ## Languages and right-to-left
 
 The package's only text is the error row, which `LoadError` replaces. Placement follows the page's direction: on a
-`dir="rtl"` page a horizontal list starts at the right and masonry lanes run from the right.
+`dir="rtl"` page a horizontal list starts at the right and masonry lanes run from the right. The page can change direction
+while a list is open.
+
+What an item looks like is the app's: use CSS that follows the direction too (`margin-inline-start`, `text-align: start`,
+`inset-inline-end`), not `left` and `right`. Give `Label` in the page's language. Positions for screen readers
+(`aria-posinset`) are plain numbers, which each reads in its own language.
 
 ## Server rendering
 

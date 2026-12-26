@@ -44,7 +44,7 @@ code { font-family: var(--mono); font-size: .92em; }
 /* A link inside a sentence is told apart by more than its colour. */
 p:not(.footer-links) > a:not([class]) { text-decoration: underline dotted; text-underline-offset: .2em; }
 p:not(.footer-links) > a:not([class]):hover { text-decoration-style: solid; }
-.skip { position: absolute; left: 1rem; top: -4rem; z-index: 20; padding: .5rem 1rem; border: 1px solid var(--accent-2); border-radius: 8px; background: var(--surface-2); color: var(--text); font: 600 .95rem var(--sans); }
+.skip { position: absolute; inset-inline-start: 1rem; top: -4rem; z-index: 20; padding: .5rem 1rem; border: 1px solid var(--accent-2); border-radius: 8px; background: var(--surface-2); color: var(--text); font: 600 .95rem var(--sans); }
 .skip:focus { top: .75rem; }
 
 /* Boot screen, shown until app.mjs sets data-ready, or not at all on a prerendered page (#app has content). */
@@ -73,7 +73,8 @@ html[data-ready] .boot, body:has(#app > *) .boot { display: none; }
 .lead { color: var(--muted); font-size: 1.12rem; max-width: 62ch; }
 
 /* Code */
-.code { background: #0d0d18; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; min-width: 0; }
+/* Code reads from the left in every language. */
+.code { direction: ltr; background: #0d0d18; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; min-width: 0; }
 .code-bar { display: flex; align-items: center; justify-content: space-between; padding: .45rem .5rem .45rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface); }
 .code-caption { font: .8rem var(--mono); color: var(--muted); }
 .copy { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 7px; padding: .2rem .6rem; font: .78rem var(--sans); cursor: pointer; }
@@ -106,6 +107,7 @@ html[data-ready] .boot, body:has(#app > *) .boot { display: none; }
 .examples-nav a { color: var(--muted); padding: .45rem .75rem; border-radius: 8px; }
 .examples-nav a:hover { color: var(--text); background: var(--surface); text-decoration: none; }
 .examples-nav a.active { color: var(--text); background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }
+.examples-nav a.active:dir(rtl) { box-shadow: inset -2px 0 0 var(--accent); }
 .examples-toggle { display: none; }
 .examples-main { min-width: 0; }
 .examples-main:focus, .examples-main h1:focus:not(:focus-visible) { outline: none; }
@@ -170,7 +172,7 @@ html[data-ready] .boot, body:has(#app > *) .boot { display: none; }
 @media (max-width: 600px) {
   .site-header { position: static; }
   .header-inner { height: auto; padding: .6rem 0; flex-direction: column; align-items: flex-start; gap: .4rem; }
-  .site-nav { flex-wrap: nowrap; margin-left: -.55rem; }
+  .site-nav { flex-wrap: nowrap; margin-inline-start: -.55rem; }
   .site-nav a { padding: .3rem .55rem; }
   .site-nav .version { display: none; }
   .page { padding: 2rem 0 3rem; }

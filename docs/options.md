@@ -64,7 +64,7 @@ A list, a table or a carousel.
 | `IsSeeking` | Whether rows are replaced by `ScrollSeekPlaceholder`. |
 | `NearEndLoader` | The `BoundedLoader` behind `OnNearEnd`, or null without it. |
 | `Sizes` | The `SizeIndex` of measured and estimated sizes, for diagnostics and tests. |
-| `ScrollToIndex(index, align)` | Scrolls to an item. An index outside the list throws. |
+| `ScrollToIndex(index, align)` | Scrolls to an item. An index outside the list throws. `Start` shows the top of the item, also of a last one taller than the view; `End` with the last item goes to the end of the list. |
 | `ScrollToKey(key, align)` | Scrolls to the item with that key; false when there is none. |
 | `Refresh()` | Reads the items again: a list changed in place, or the pages around the view. |
 | `GetState()` | The sizes and the place, for `InitialState`. |
@@ -106,7 +106,7 @@ Items in equal columns.
 | `ColumnCount` | The number of columns now (tracked). |
 | `Window` | The `ItemRange` of the items rendered now (tracked). |
 | `Lines` | The `VirtualList` of `GridLine`s behind the grid, for its state, edges and sizes. Null before it is rendered. |
-| `ScrollToIndex(index, align)` | Scrolls to the line of an item. Once the grid is rendered. |
+| `ScrollToIndex(index, align)` | Scrolls to the line of an item, aligned as in `VirtualList`. Once the grid is rendered. |
 
 ### GridLine
 
