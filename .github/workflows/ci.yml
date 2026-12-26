@@ -97,7 +97,11 @@ jobs:
 
       - name: Install Playwright and axe
         working-directory: tests/e2e
-        run: npm install && npx playwright install --with-deps ${{ matrix.browser }}
+        # The download can hang: it is stopped after 5 minutes and tried once more.
+        run: |
+          npm install
+          timeout --kill-after=15s 5m npx playwright install --with-deps ${{ matrix.browser }} \
+            || timeout --kill-after=15s 5m npx playwright install --with-deps ${{ matrix.browser }}
 
       - name: Browser test (${{ matrix.browser }})
         run: node tests/e2e/feed-e2e.mjs sample ${{ matrix.browser }}
