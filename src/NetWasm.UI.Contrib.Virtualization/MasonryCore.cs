@@ -372,7 +372,7 @@ internal sealed class MasonryCore : Component, INearEndOwner
     private void SetWidth(double next)
     {
         width = next;
-        var count = Lanes > 0 ? Lanes : Math.Max(1, (int)Math.Floor((width + Gap) / (Math.Max(1, MinLaneWidth) + Gap)));
+        var count = Lanes > 0 ? Lanes : Math.Max(1, (int)Math.Floor((width + Gap) / Math.Max(1, Math.Max(1, MinLaneWidth) + Gap)));
         if (count != lanes || laneEnd.Length != count)
         {
             // Another number of lanes: every item is placed again.

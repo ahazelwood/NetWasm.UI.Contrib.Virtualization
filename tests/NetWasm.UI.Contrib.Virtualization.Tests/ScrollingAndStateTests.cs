@@ -315,4 +315,28 @@ public class ScrollingAndStateTests
         r.AdvanceTime(1);
         Assert.Equal(new[] { new ItemRange(0, 8), new ItemRange(0, 10) }, ranges);
     }
+
+    [Fact]
+    public void A_list_that_went_reports_nothing_more_whatever_it_is_told()
+    {
+        var items = Items(1000);
+        var ranges = new List<ItemRange>();
+        var list = List(() => items, l => l.OnRangeChanged = ranges.Add);
+        var shown = new Signal<bool>(true);
+        using var r = TestRenderer.Render(new Host(() => Div(When(() => shown.Value, () => Div(list)))));
+        r.SetRect(Scroller(r), new Rect(0, 0, 400, 500));
+        shown.Value = false;
+        ranges.Clear();
+
+        list.ScrollToIndex(500);
+        list.Refresh();
+        r.AdvanceTime(1);
+
+        Assert.Empty(ranges);
+    }
+
+    private sealed class Host(Func<Node> build) : Component
+    {
+        protected override Node Build() => build();
+    }
 }

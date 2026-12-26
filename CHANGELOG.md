@@ -10,6 +10,7 @@ First version, for NetWasm.UI 0.23.0 or later.
 
 - `VirtualList<T>`: items of any size, down or sideways, in a box, in the page or as table rows; paged data, load-more
   with bounded retries, sticky group headers, fast-scroll placeholders, a saved place.
+  Pages that leave the view before they have loaded are cancelled.
 - `VirtualGrid<T>`: columns that follow the width.
 - `VirtualMasonry<T>`: items of different heights in the shortest column. Only the items around the view are placed, so
   scrolling costs the same however many there are.

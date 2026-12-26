@@ -326,6 +326,9 @@ public class EdgeCaseTests
     [InlineData(double.NegativeInfinity)]
     [InlineData(-50)]
     [InlineData(0)]
+    [InlineData(1e-3)]
+    [InlineData(1e17)]
+    [InlineData(1e300)]
     public void An_estimate_that_is_no_size_falls_back_to_the_default(double estimate)
     {
         const double fallback = 100;
