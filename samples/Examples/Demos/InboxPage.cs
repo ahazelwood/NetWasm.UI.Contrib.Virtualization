@@ -209,7 +209,7 @@ public sealed partial class InboxPage : IDemo
     {
         drawn = listReads = 0;
         change();
-        Scheduler.AfterFlush(() => cost.Value = $"{name}: rows redrawn: {drawn} · list read again: {(listReads > 0 ? "yes" : "no")}");
+        Scheduler.AfterFlush(() => cost.Value = $"{name}: {drawn} rows drawn, list {(listReads > 0 ? "re-read" : "not read")}");
     }
 
     private void Replace(PlainMail mail)

@@ -443,7 +443,7 @@ In a browser test, only what is in view is in the page: scroll to an item before
 ## Limits
 
 - A browser limits how tall an element can be, or how wide in a horizontal list: about 17.9 million pixels in Firefox,
-  and 33.5 million in Chromium (Chrome, Edge) and WebKit (Safari). That is some 170,000 items of 100 pixels in all of
+  and 33.6 million in Chromium (Chrome, Edge) and WebKit (Safari). That is some 170,000 items of 100 pixels in all of
   them, and 330,000 outside Firefox; a zoomed page can mean fewer. The package doesn't work around it. Each
   [example](https://ahazelwood.github.io/NetWasm.UI.Contrib.Virtualization/) shows how many of its items fit in the
   browser it runs in.
