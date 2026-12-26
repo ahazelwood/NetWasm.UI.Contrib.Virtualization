@@ -181,6 +181,32 @@ public class LayoutOptionsTests
     }
 
     [Fact]
+    public void A_jump_goes_the_right_way_after_the_page_changed_its_reading_direction()
+    {
+        var items = Items(10_000);
+        var list = List(() => items, l => l.Orientation = VirtualOrientation.Horizontal);
+        using var r = TestRenderer.Render(list);
+        var strip = Scroller(r);
+        r.SetRect(strip, new Rect(0, 0, 500, 200));
+        r.SetRect(r.Find("[data-spacer=top]"), new Rect(0, 0, 0, 200));
+        r.SetRect(r.Find("[data-spacer=bottom]"), new Rect(1000, 0, 999_000, 200));
+        list.ScrollToIndex(200);
+        Assert.Equal(20_000, strip.ScrollLeft);
+
+        // dir="rtl" on an open page: the list keeps its size, so nothing but the places of its content tells it.
+        r.SetRect(r.Find("[data-spacer=top]"), new Rect(-19_500, 0, 20_000, 200));
+        r.SetRect(r.Find("[data-spacer=bottom]"), new Rect(-999_500, 0, 979_000, 200));
+        list.ScrollToIndex(300);
+        Assert.Equal(-30_000, strip.ScrollLeft);
+
+        // And back again.
+        r.SetRect(r.Find("[data-spacer=top]"), new Rect(0, 0, 30_000, 200));
+        r.SetRect(r.Find("[data-spacer=bottom]"), new Rect(31_000, 0, 969_000, 200));
+        list.ScrollToIndex(400);
+        Assert.Equal(40_000, strip.ScrollLeft);
+    }
+
+    [Fact]
     public void A_negative_scrollLeft_says_the_list_reads_right_to_left_when_no_layout_did()
     {
         var items = Items(10_000);
