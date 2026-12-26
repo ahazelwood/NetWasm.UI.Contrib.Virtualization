@@ -507,11 +507,13 @@ job("Inbox: 100,000 mails and more", async page => {
     await timed(`${kind}: go to the last`, () => button(page, "Last").click());
     await settle(page, 300);
     const last = page.locator(`article[data-index="${count - 1}"]`);
-    check(`${name}: Inbox: ${count} ${kind} mails: the last can be reached`, await inView(page, count - 1) && Math.abs(await page.evaluate(() => t.toEnd())) < 2, await page.locator("#hud").textContent());
-    const place = await last.evaluate(e => e.getBoundingClientRect().top);
+    check(`${name}: Inbox: ${count} ${kind} mails: the last can be reached`, await inView(page, count - 1) && Math.abs(await page.evaluate(() => t.toEnd())) <= 4, `${await page.evaluate(() => t.toEnd())}px: ${await page.locator("#hud").textContent()}`);
+    // In the list: the click may scroll the window. (And a browser keeps places this far down to 2 pixels or so.)
+    const inList = () => last.evaluate(e => e.getBoundingClientRect().top - t.scroller().getBoundingClientRect().top);
+    const place = await inList();
     await timed(`${kind}: star one`, () => last.getByRole("button", { name: /^Star/ }).click());
     await page.waitForTimeout(200);
-    check(`${name}: Inbox: ${count} ${kind} mails: a star shows, and the mail stays`, await last.locator(".star").getAttribute("aria-pressed") === "true" && Math.abs(await last.evaluate(e => e.getBoundingClientRect().top) - place) <= slack);
+    check(`${name}: Inbox: ${count} ${kind} mails: a star shows, and the mail stays`, await last.locator(".star").getAttribute("aria-pressed") === "true" && Math.abs(await inList() - place) <= slack, `${place} > ${await inList()}`);
     await timed(`${kind}: mark all read`, () => button(page, "Mark all read").click());
     await timed(`${kind}: mark all unread`, () => button(page, "Mark all unread").click());
     await timed(`${kind}: new mail`, () => button(page, "New mail").click());
