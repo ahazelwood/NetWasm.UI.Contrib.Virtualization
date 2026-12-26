@@ -134,6 +134,16 @@ form.plain { display: contents; }
 .person .city { color: var(--muted); font-size: .88rem; }
 .person.placeholder { color: var(--muted); background: repeating-linear-gradient(90deg, var(--bg), var(--bg) 1rem, var(--bg-alt) 1rem, var(--bg-alt) 2rem); }
 
+@media (min-width: 961px) {
+  .bar { padding: .3rem 0; }
+  .bar-title { top: .85rem; }
+  .controls { margin-bottom: .75rem; }
+}
+/* Both of the inbox's lines on one row, where the longest of each fits: a line that wraps would move the list. */
+@media (min-width: 1680px) {
+  #hud:has(+ #cost) { float: inline-start; width: 46%; }
+  #hud + #cost { margin-inline-start: 46%; }
+}
 /* The page feed's controls stay in reach where they leave room for the posts. */
 @media (min-width: 961px) and (min-height: 640px) {
   .controls.sticky { position: sticky; top: 72px; z-index: 2; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }

@@ -158,10 +158,23 @@ html[data-ready] .boot, body:has(#app > *) .boot { display: none; }
   .examples-nav nav.open { display: grid; }
   .examples-nav a { padding: .65rem .75rem; }
 }
+/* Not a phone or a tablet: less space around the demo, so more of its list is in view. */
+@media (min-width: 961px) {
+  .page:has(.example) { padding-top: 1.5rem; }
+  .live-body { padding: 1rem; }
+}
 /* Wide: the source beside the demo, as tall as it, scrolling in a column of its own. */
 @media (min-width: 1500px) {
   :root { --page: 1720px; }
-  .example-split { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .example-split { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); margin-top: 1rem; }
+  /* The timing strip goes beside the title, where there is room, instead of above the list. */
+  .example:has(> .example-split) { position: relative; }
+  .example:has(> .example-split) > .lead { max-width: calc(100% - 39rem); }
+  .example-split .live-timing { position: absolute; top: 0; inset-inline-end: 0; width: 37rem; padding: 0; border: 0; }
+  .example > .eyebrow { display: none; }
+  .example h1 { font-size: 2rem; margin: 0; }
+  .example > .lead { margin: .35rem 0 0; }
+  .live-label { padding-block: .3rem; }
   /* One panel that scrolls, whole at its bottom edge too; the name of the file being read stays at its top. */
   .example-split .sources { display: block; height: 0; min-height: 100%; overflow-y: auto; background: #0d0d18; border: 1px solid var(--border); border-radius: var(--radius); }
   .example-split .sources .code { overflow: visible; border: 0; border-radius: 0; }

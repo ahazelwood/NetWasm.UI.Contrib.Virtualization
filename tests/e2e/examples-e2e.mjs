@@ -695,6 +695,36 @@ const sources = page => page.waitForFunction(() => {
   return views.length > 2 && [...views].every(v => v.querySelector("pre"));
 }, null, { timeout: 10000 });
 
+// On a wide screen the list is what a visitor sees first, not what is above it.
+job("wide: the list is high on the page", async page => {
+  for (const [width, height] of [[1709, 975], [1920, 1080], [1500, 900]]) {
+    await page.setViewportSize({ width, height });
+    for (const demo of all.filter(d => d !== "Page feed")) {
+      await openDemo(page, demo);
+      await page.waitForSelector("#timing");
+      const at = await page.evaluate(() => {
+        const box = e => e.getBoundingClientRect(), one = s => box(document.querySelector(s));
+        const [timing, lead, title, live] = [one("#timing"), one(".example > .lead"), one(".example h1"), one(".live")];
+        const over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        return { list: Math.round(box(t.scroller()).top), overlap: over(timing, lead) || over(timing, live) || (timing.left < title.left + 200), wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      // The feed has three rows of controls.
+      check(`${name}: at ${width}x${height} ${demo} starts in the upper part`, at.list < height * (demo === "Feed" ? .7 : .6), `at ${at.list}`);
+      check(`${name}: at ${width}x${height} ${demo}: the timing covers nothing`, !at.overlap && at.wide <= 0, JSON.stringify(at));
+    }
+  }
+  await page.setViewportSize({ width: 1709, height: 975 });
+  await openDemo(page, "Inbox");
+  await settle(page, 300);
+  const top = () => page.evaluate(() => t.scroller().getBoundingClientRect().top);
+  const was = await top();
+  for (const press of ["Mark all read", "Mark all unread", "Load 50 older", "New mail", "Last", "First"]) {
+    await button(page, press).click();
+    await page.waitForTimeout(250);
+    check(`${name}: wide: Inbox: ${press} leaves the list where it is on the page`, Math.abs(await top() - was) < 1, `${was} > ${await top()}`);
+  }
+});
+
 job("example picker", async page => {
   await openOverview(page, app);
   for (const width of [1920, 1440, 1100, 875, 768, 720, 375, 320]) {
