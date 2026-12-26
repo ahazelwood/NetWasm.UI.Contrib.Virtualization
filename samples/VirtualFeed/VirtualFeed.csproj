@@ -19,5 +19,5 @@
     <!-- The demos' own source, served as text for the code panel (code.mjs): what it shows is what was built. -->
     <Content Include="*.nwui;*Page.cs;DemoApp.cs" Link="code\%(Filename)%(Extension).txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <Import Project="..\VirtualReference.props" />
+  <Import Project="..\VirtualizationReference.props" />
 </Project>

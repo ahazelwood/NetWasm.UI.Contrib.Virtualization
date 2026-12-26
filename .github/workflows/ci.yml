@@ -37,13 +37,13 @@ jobs:
       # A Debug build, as in AGENTS.md: the minimums in coverage.json are for it. A Release build merges lines and
       # branches, so its percentages differ. unit-tests-os runs the tests on the Release build.
       - name: Unit tests with coverage
-        run: dotnet test tests/NetWasm.UI.Contrib.Virtual.Tests --collect:"XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage"
+        run: dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests --collect:"XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage"
 
       - name: Coverage against coverage.json
         run: node tools/coverage.mjs "$RUNNER_TEMP/coverage"
 
       - name: Pack
-        run: dotnet pack src/NetWasm.UI.Contrib.Virtual -c Release -o "$RUNNER_TEMP/feed"
+        run: dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -o "$RUNNER_TEMP/feed"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -54,8 +54,8 @@ jobs:
       # of the cache's way.
       - name: Pack again for the samples
         run: |
-          dotnet pack src/NetWasm.UI.Contrib.Virtual -c Release -p:Version=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -o "$RUNNER_TEMP/samples-feed"
-          echo "SAMPLE_ARGS=-c Release -p:NetWasmOptimization=Oz -p:VirtualPackageVersion=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -p:RestoreAdditionalProjectSources=$RUNNER_TEMP/samples-feed" >> "$GITHUB_ENV"
+          dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -p:Version=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -o "$RUNNER_TEMP/samples-feed"
+          echo "SAMPLE_ARGS=-c Release -p:NetWasmOptimization=Oz -p:VirtualizationPackageVersion=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -p:RestoreAdditionalProjectSources=$RUNNER_TEMP/samples-feed" >> "$GITHUB_ENV"
 
       - name: Publish the example app
         run: dotnet publish samples/VirtualFeed $SAMPLE_ARGS -o "$RUNNER_TEMP/VirtualFeed"
@@ -87,7 +87,7 @@ jobs:
           global-json-file: global.json
 
       - name: Unit tests
-        run: dotnet test tests/NetWasm.UI.Contrib.Virtual.Tests -c Release
+        run: dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests -c Release
 
   browsers:
     needs: build
@@ -129,7 +129,7 @@ jobs:
           name: sample
           path: sample
 
-      - run: node tools/pages.mjs sample /NetWasm.UI.Contrib.Virtual/
+      - run: node tools/pages.mjs sample /NetWasm.UI.Contrib.Virtualization/
 
       - uses: actions/upload-pages-artifact@v5
         with:

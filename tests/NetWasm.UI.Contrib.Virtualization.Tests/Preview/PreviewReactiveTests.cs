@@ -4,7 +4,7 @@ using NetWasm.UI.Reactive;
 using NetWasm.UI.Reactive.Models;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 // The package over what NetWasm.UI has after 0.23.0: SignalList, [Reactive] classes and edit models. Built only when
 // NwUiVersion is a later one (see the project file); the package itself needs none of it.

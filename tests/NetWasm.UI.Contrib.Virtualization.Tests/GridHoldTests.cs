@@ -4,7 +4,7 @@ using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>
 /// A grid whose items move to other lines when some are added or removed before them: the item being read keeps its

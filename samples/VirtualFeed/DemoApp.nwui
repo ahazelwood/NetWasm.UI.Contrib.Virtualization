@@ -30,5 +30,5 @@
             default: <FeedPage />
         }
     </main>
-    <footer class="site-footer">NwUi.Contrib.Virtual demos · lists, tables, grids and masonry that render only what is in view.</footer>
+    <footer class="site-footer">NwUi.Contrib.Virtualization demos · lists, tables, grids and masonry that render only what is in view.</footer>
 </div>

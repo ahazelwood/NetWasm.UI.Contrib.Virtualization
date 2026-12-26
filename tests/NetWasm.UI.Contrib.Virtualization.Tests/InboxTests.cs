@@ -3,7 +3,7 @@ using NetWasm.UI.Dom;
 using NetWasm.UI.Reactive;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 // An inbox: a long list whose items change by what the user does with them (read, star, delete) while mail arrives. Once
 // with plain records, replaced when they change, and once with mails whose properties are signals. PreviewReactiveTests

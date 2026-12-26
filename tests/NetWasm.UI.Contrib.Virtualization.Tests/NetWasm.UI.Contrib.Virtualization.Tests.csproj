@@ -26,6 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <!-- A netstandard2.1 component library, tested as a library's own tests would. -->
-    <ProjectReference Include="..\..\src\NetWasm.UI.Contrib.Virtual\NetWasm.UI.Contrib.Virtual.csproj" />
+    <ProjectReference Include="..\..\src\NetWasm.UI.Contrib.Virtualization\NetWasm.UI.Contrib.Virtualization.csproj" />
   </ItemGroup>
 </Project>

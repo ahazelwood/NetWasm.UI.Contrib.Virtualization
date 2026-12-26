@@ -3,7 +3,7 @@ using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>The code in README.md, docs/guide.md and docs/reactive-lists.md, so that what they show compiles and renders.</summary>
 public partial class DocsSnippets

@@ -4,7 +4,7 @@ using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>VirtualGrid (lines of a VirtualList) and VirtualMasonry (items in the shortest lane).</summary>
 public class GridAndMasonryTests

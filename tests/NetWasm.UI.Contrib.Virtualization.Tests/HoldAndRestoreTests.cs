@@ -4,7 +4,7 @@ using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>
 /// The item a list change keeps still is held only while it is in view, and a saved place in keyed pages is found again

@@ -4,7 +4,7 @@ The examples are in C# and assume `using NetWasm.UI.Contrib;` and `using static 
 a `@using` line names the list with its item type (`@using PostList = NetWasm.UI.Contrib.VirtualList<MyApp.Post>`),
 every option is an attribute of the same name (`Gap="@(8)"`, `OnNearEnd="@LoadMore"`), every slot a `<template>`
 (`<template slot="Row" context="post">`), and `@ref="list"` gives the list for its methods. The
-[example app](https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual/tree/main/samples/VirtualFeed) is written that way:
+[example app](https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/tree/main/samples/VirtualFeed) is written that way:
 each demo is a `.nwui` file with its C# beside it.
 
 ## Items

@@ -18,5 +18,5 @@
   <ItemGroup>
     <Content Include="index.html;app.mjs" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <Import Project="..\VirtualReference.props" />
+  <Import Project="..\VirtualizationReference.props" />
 </Project>

@@ -5,7 +5,7 @@ using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 // Lists that track their own reads, as an observable list kept in a model does: Items returns the same list every time
 // and reads nothing reactive itself, so only the list's own reads can tell the view it changed.

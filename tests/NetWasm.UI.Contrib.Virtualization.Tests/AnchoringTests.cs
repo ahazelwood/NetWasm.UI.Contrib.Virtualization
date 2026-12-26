@@ -4,7 +4,7 @@ using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>What stays still when items are added, removed, resized or reflowed, in each anchor mode.</summary>
 public class AnchoringTests

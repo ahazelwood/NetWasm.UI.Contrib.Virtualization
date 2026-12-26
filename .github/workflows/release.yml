@@ -1,11 +1,11 @@
 name: Release
 
-# Push a tag such as v0.1.0 (or v0.2.0-preview.1) to publish NwUi.Contrib.Virtual to NuGet and create a
+# Push a tag such as v0.1.0 (or v0.2.0-preview.1) to publish NwUi.Contrib.Virtualization to NuGet and create a
 # GitHub release with the package attached. See "Releasing" in AGENTS.md.
 #
 # NuGet uses Trusted Publishing, so there is no API key to store: on nuget.org, a Trusted Publishing policy
-# (your profile > Trusted Publishing; owner ahazelwood, repository NetWasm.UI.Contrib.Virtual, workflow file
-# release.yml) whose scopes allow pushing new packages and new versions of NwUi.Contrib.Virtual, and the repository
+# (your profile > Trusted Publishing; owner ahazelwood, repository NetWasm.UI.Contrib.Virtualization, workflow file
+# release.yml) whose scopes allow pushing new packages and new versions of NwUi.Contrib.Virtualization, and the repository
 # variable NUGET_USER set to your nuget.org profile name. Without NUGET_USER the NuGet step is skipped and only the
 # GitHub release is created.
 
@@ -55,9 +55,9 @@ jobs:
 
       - name: Pack
         run: |
-          dotnet pack src/NetWasm.UI.Contrib.Virtual -c Release -p:Version=$VERSION -o "$RUNNER_TEMP/feed"
+          dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -p:Version=$VERSION -o "$RUNNER_TEMP/feed"
           ls -l "$RUNNER_TEMP/feed"
-          test -f "$RUNNER_TEMP/feed/NwUi.Contrib.Virtual.$VERSION.nupkg"
+          test -f "$RUNNER_TEMP/feed/NwUi.Contrib.Virtualization.$VERSION.nupkg"
 
       # Exchanges the GitHub OIDC token for a NuGet API key that is valid for one hour.
       - name: NuGet login (Trusted Publishing)
@@ -82,7 +82,7 @@ jobs:
           PRERELEASE=""
           case "$VERSION" in *-*) PRERELEASE="--prerelease";; esac
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/feed/*.nupkg \
-            --title "NwUi.Contrib.Virtual $VERSION" --generate-notes $PRERELEASE
+            --title "NwUi.Contrib.Virtualization $VERSION" --generate-notes $PRERELEASE
 
   examples:
     # The examples site (assembled and tested by the ci job from this tag) on GitHub Pages. Needs Pages enabled with

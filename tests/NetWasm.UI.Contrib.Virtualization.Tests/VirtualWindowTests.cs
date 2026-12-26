@@ -1,6 +1,6 @@
 using NetWasm.UI.Contrib;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 public class VirtualWindowTests
 {

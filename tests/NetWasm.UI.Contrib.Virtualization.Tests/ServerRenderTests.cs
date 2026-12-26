@@ -4,7 +4,7 @@ using NetWasm.UI.Server;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 public class ServerRenderTests
 {

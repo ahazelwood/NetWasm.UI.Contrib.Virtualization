@@ -2,7 +2,7 @@ using NetWasm.UI;
 using NetWasm.UI.Reactive;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>What a list says while it loads, and what it does with keys it doesn't know.</summary>
 public class LoadingAndKeysTests

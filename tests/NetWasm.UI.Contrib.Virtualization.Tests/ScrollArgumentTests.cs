@@ -3,7 +3,7 @@ using NetWasm.UI.Dom;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>
 /// NetWasm.UI gives left before top everywhere. All are doubles, so a swapped pair compiles and scrolls the wrong way:

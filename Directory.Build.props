@@ -10,11 +10,11 @@
   </PropertyGroup>
   <PropertyGroup>
     <VersionPrefix>0.1.0</VersionPrefix>
-    <Authors>NetWasm.UI.Contrib.Virtual contributors</Authors>
-    <Copyright>Copyright (c) 2026 NetWasm.UI.Contrib.Virtual contributors. Licensed under the MIT License.</Copyright>
+    <Authors>NetWasm.UI.Contrib.Virtualization contributors</Authors>
+    <Copyright>Copyright (c) 2026 NetWasm.UI.Contrib.Virtualization contributors. Licensed under the MIT License.</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual.git</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>

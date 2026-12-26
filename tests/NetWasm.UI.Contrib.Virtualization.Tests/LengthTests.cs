@@ -4,7 +4,7 @@ using NetWasm.UI.Dom;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
-namespace NetWasm.UI.Contrib.Virtual.Tests;
+namespace NetWasm.UI.Contrib.Virtualization.Tests;
 
 /// <summary>Lengths written into styles, which don't go through .NET's number formatting (it is most of a small app).</summary>
 public class LengthTests

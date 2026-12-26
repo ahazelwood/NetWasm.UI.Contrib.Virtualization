@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to NetWasm.UI.Contrib.Virtual. The format follows
+All notable changes to NetWasm.UI.Contrib.Virtualization. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [SemVer](https://semver.org/);
 before 1.0, a minor version may break the API.
 

@@ -1,5 +1,5 @@
-@namespace NetWasm.UI.Contrib.Virtual.Tests
-@using LetterList = NetWasm.UI.Contrib.VirtualList<NetWasm.UI.Contrib.Virtual.Tests.PreviewInbox.Letter>
+@namespace NetWasm.UI.Contrib.Virtualization.Tests
+@using LetterList = NetWasm.UI.Contrib.VirtualList<NetWasm.UI.Contrib.Virtualization.Tests.PreviewInbox.Letter>
 <main>
     <button id="read" @onclick="() => Letters[12].Unread = false">Read</button>
     <button id="delete" @onclick="() => Letters.RemoveAt(12)">Delete</button>

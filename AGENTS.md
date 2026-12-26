@@ -1,12 +1,12 @@
 # Working on this repository
 
-NwUi.Contrib.Virtual renders only the items in view. Its bugs are mostly things that move when they shouldn't, so every
-change comes with a test, and coverage never goes down.
+NwUi.Contrib.Virtualization renders only the items in view. Its bugs are mostly things that move when they shouldn't, so
+every change comes with a test, and coverage never goes down.
 
 ## Checks
 
 ```sh
-dotnet test tests/NetWasm.UI.Contrib.Virtual.Tests --collect:"XPlat Code Coverage" --results-directory artifacts/coverage
+dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests --collect:"XPlat Code Coverage" --results-directory artifacts/coverage
 node tools/coverage.mjs artifacts/coverage
 
 dotnet publish samples/VirtualFeed -c Release -p:NetWasmOptimization=Oz -o artifacts/VirtualFeed
