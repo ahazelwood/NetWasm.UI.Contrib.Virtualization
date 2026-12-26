@@ -3,16 +3,15 @@
 <div class="demo">
     <div class="controls">
         <div class="bar">
-            <label class="field">Batch <input class="num" inputmode="numeric" @bind="batch" /></label>
-            <div class="seg">
-                <button type="button" @onclick="() => Add(true)">Prepend</button>
-                <button type="button" @onclick="() => Add(false)">Append</button>
-            </div>
+            <form class="plain" @onsubmit="() => Add(true)">
+                <label class="field">Batch <input class="num" type="number" inputmode="numeric" min="1" required="" @bind="batch" /></label>
+                <div class="seg">
+                    <button type="submit">Prepend</button>
+                    <button type="button" @onclick="() => Add(false)">Append</button>
+                </div>
+            </form>
             <HoldPicker Value="@hold" @onpick="HoldAt" />
-            <div class="go">
-                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-                <button type="button" class="primary" @onclick="Jump">Go</button>
-            </div>
+            <GoTo Value="@jump" Count="@(() => photos.Value.Count)" @onpick="Jump" />
             <label class="field">Width
                 <select @bind="width">
                     <option value="100%">100%</option>

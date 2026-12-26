@@ -4,16 +4,20 @@
     <div class="@(Page ? "controls sticky" : "controls")" @ref="controls">
         <div class="bar">
             <span class="bar-title">Items</span>
-            <label class="field">Batch <input class="num" inputmode="numeric" @bind="batch" /></label>
-            <div class="seg">
-                <button type="button" @onclick="() => Add(0)">Prepend</button>
-                <button type="button" @onclick="() => Add(int.MaxValue)">Append</button>
-            </div>
-            <label class="field">at index <input class="num" inputmode="numeric" @bind="at" /></label>
-            <div class="seg">
-                <button type="button" @onclick="() => Add(Demo.Number(at.Value, 0))">Insert</button>
-                <button type="button" class="danger" @onclick="() => Remove(Demo.Number(at.Value, 0))">Remove</button>
-            </div>
+            <form class="plain" @onsubmit="() => Add(0)">
+                <label class="field">Batch <input class="num" type="number" inputmode="numeric" min="1" required="" @bind="batch" /></label>
+                <div class="seg">
+                    <button type="submit">Prepend</button>
+                    <button type="button" @onclick="() => Add(int.MaxValue)">Append</button>
+                </div>
+            </form>
+            <form class="plain" @onsubmit="() => Add(Demo.Number(at.Value, 0))">
+                <label class="field">at index <input class="num" type="number" inputmode="numeric" min="0" required="" @bind="at" /></label>
+                <div class="seg">
+                    <button type="submit">Insert</button>
+                    <button type="button" class="danger" @onclick="() => Remove(Demo.Number(at.Value, 0))">Remove</button>
+                </div>
+            </form>
             <div class="seg">
                 <button type="button" class="danger" @onclick="() => Remove(0)">Remove first</button>
                 <button type="button" class="danger" @onclick="RemoveLast">Remove last</button>
@@ -21,19 +25,12 @@
         </div>
         <div class="bar">
             <span class="bar-title">Navigate</span>
-            <div class="go">
-                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-                <select aria-label="Align" @bind="align">
-                    <option value="Start">Start</option>
-                    <option value="Center">Center</option>
-                    <option value="End">End</option>
-                </select>
-                <button type="button" class="primary" @onclick="Jump">Go</button>
-            </div>
-            <div class="seg">
-                <button type="button" @onclick="() => list.ScrollToIndex(0)">Top</button>
-                <button type="button" @onclick="() => list.ScrollToIndex(list.Count - 1, ScrollAlign.End)">End</button>
-            </div>
+            <select aria-label="Align" @bind="align">
+                <option value="Start">Start</option>
+                <option value="Center">Center</option>
+                <option value="End">End</option>
+            </select>
+            <GoTo Value="@jump" Count="@(() => list.Count)" @onpick="Jump" />
             <HoldPicker Value="@hold" @onpick="HoldAt" />
         </div>
         <div class="bar">

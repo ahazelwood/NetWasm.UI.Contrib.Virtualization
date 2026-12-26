@@ -63,14 +63,10 @@ public sealed partial class MasonryPage
         status.Value = $"added {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
     }
 
-    private void Jump()
+    private void Jump(int i)
     {
-        var i = Demo.Number(jump.Value, 0);
-        if (i >= 0 && i < list.Count)
-        {
-            list.ScrollToIndex(i);
-            status.Value = $"jumped to index {Demo.Count(i)}";
-        }
+        list.ScrollToIndex(i);
+        status.Value = $"jumped to index {Demo.Count(i)}";
     }
 
     private string Hud() => ready.Value

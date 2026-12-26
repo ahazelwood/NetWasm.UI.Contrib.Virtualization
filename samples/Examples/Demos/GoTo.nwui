@@ -1,0 +1,33 @@
+@* Goes to an item by its index, typed or picked. A form, so Enter in the box is a press on Go, and so is a phone's Go key. *@
+@using System
+<form class="go" @onsubmit="Submit">
+    <label class="field">Go to index <input class="num" type="number" inputmode="numeric" min="0" required="" @bind="Value" /></label>
+    <button type="submit" class="primary">Go</button>
+    <div class="seg" role="group" aria-label="Quick picks">
+        <button type="button" @onclick="() => Go(0)">First</button>
+        <button type="button" @onclick="() => Go((Count() - 1) / 2)">Middle</button>
+        <button type="button" @onclick="() => Go(Count() - 1)">Last</button>
+    </div>
+</form>
+
+@event Action<int> Pick;
+
+@code {
+    public Signal<string> Value { get; set; } = new("0");
+
+    // Asked when it goes: items come and go meanwhile.
+    public Func<int> Count { get; set; } = () => 0;
+
+    private void Submit() => Go(Demo.Number(Value.Value, 0));
+
+    // Past the end is the last item. The box shows where it went.
+    private void Go(int index)
+    {
+        if (Count() is var count && count > 0)
+        {
+            index = Math.Clamp(index, 0, count - 1);
+            Value.Value = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            OnPick?.Invoke(index);
+        }
+    }
+}

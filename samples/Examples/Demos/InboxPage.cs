@@ -243,14 +243,7 @@ public sealed partial class InboxPage
         }
     }
 
-    private void Jump()
-    {
-        var i = Demo.Number(jump.Value, 0);
-        if (i >= 0 && i < list.Count)
-        {
-            list.ScrollToIndex(i);
-        }
-    }
+    private void Jump(int i) => list.ScrollToIndex(i);
 
     private string Hud() => $"{Demo.Count(mails.Value.Count)} mails · {Demo.Count(unread.Value)} unread · rendering {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
 

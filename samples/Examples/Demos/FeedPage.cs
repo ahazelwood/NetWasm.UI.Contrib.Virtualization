@@ -131,15 +131,8 @@ public sealed partial class FeedPage
 
     private void RemoveLast() => Remove(Math.Max(0, posts.Value.Count - Demo.Number(batch.Value, 25)));
 
-    private void Jump()
+    private void Jump(int i)
     {
-        var i = Demo.Number(jump.Value, 0);
-        if (i < 0 || i >= list.Count)
-        {
-            status.Value = $"no post at index {Demo.Count(i)}";
-            return;
-        }
-
         list.ScrollToIndex(i, align.Value == "Center" ? ScrollAlign.Center : align.Value == "End" ? ScrollAlign.End : ScrollAlign.Start);
         status.Value = $"jumped to index {Demo.Count(i)}";
     }

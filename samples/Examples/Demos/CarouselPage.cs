@@ -49,14 +49,10 @@ public sealed partial class CarouselPage
         status.Value = $"added {Demo.Count(n)} at the {(atStart ? "start" : "end")}";
     }
 
-    private void Jump()
+    private void Jump(int i)
     {
-        var i = Demo.Number(jump.Value, 0);
-        if (i >= 0 && i < list.Count)
-        {
-            list.ScrollToIndex(i, ScrollAlign.Center);
-            status.Value = $"jumped to index {Demo.Count(i)}";
-        }
+        list.ScrollToIndex(i, ScrollAlign.Center);
+        status.Value = $"jumped to index {Demo.Count(i)}";
     }
 
     private string Hud()

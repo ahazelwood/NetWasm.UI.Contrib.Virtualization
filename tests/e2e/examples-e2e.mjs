@@ -434,6 +434,59 @@ for (const [demo, add, buttons, kinds] of [
   });
 }
 
+// The number boxes: Enter does what the button beside the box does, and the quick picks fill the box and go.
+const total = page => page.evaluate(() => Number(/^[\d,]+/.exec(document.querySelector("#hud").textContent)[0].replaceAll(",", "")));
+const inView = (page, index) => page.evaluate(index => {
+  const s = t.scroller(), e = s.querySelector(`[data-index="${index}"]`);
+  if (!e) return false;
+  const r = e.getBoundingClientRect(), v = getComputedStyle(s).overflowY === "visible" ? { top: 0, bottom: innerHeight, left: 0, right: innerWidth } : s.getBoundingClientRect();
+  return r.bottom > v.top + 1 && r.top < v.bottom - 1 && r.right > v.left + 1 && r.left < v.right - 1;
+}, index);
+for (const demo of ["Feed", "Page feed", "Inbox", "Grid", "Masonry", "Carousel", "Paged data"]) {
+  job(`${demo}: Enter and the quick picks`, async page => {
+    await openDemo(page, demo);
+    await settle(page);
+    const box = page.getByLabel("Go to index");
+    check(`${name}: ${demo}: the index is a number box`, await box.getAttribute("type") === "number");
+    await box.fill("300");
+    await box.press("Enter");
+    await settle(page);
+    check(`${name}: ${demo}: Enter goes to the index`, await inView(page, 300), await page.locator("#hud").textContent());
+    check(`${name}: ${demo}: and stays in the box`, await box.evaluate(e => e === document.activeElement));
+    const places = {};
+    for (const pick of ["Last", "Middle", "First"]) {
+      await button(page, pick).click();
+      await settle(page);
+      places[pick] = Number(await box.inputValue());
+      check(`${name}: ${demo}: ${pick} fills the box and goes there`, await inView(page, places[pick]), `${places[pick]}: ${await page.locator("#hud").textContent()}`);
+    }
+    check(`${name}: ${demo}: the picks are the ends and the middle`, places.First === 0 && places.Middle === Math.floor(places.Last / 2) && places.Last > 300, JSON.stringify(places));
+    await box.fill("99999999");
+    await box.press("Enter");
+    await settle(page);
+    check(`${name}: ${demo}: past the end is the last item`, Number(await box.inputValue()) === places.Last && await inView(page, places.Last), await box.inputValue());
+  });
+}
+job("Batch boxes: Enter adds", async page => {
+  for (const [demo, label] of [["Feed", "Batch"], ["Contacts", "Group of"], ["Grid", "Batch"], ["Masonry", "Batch"], ["Carousel", "Batch"]]) {
+    await openDemo(page, demo);
+    await settle(page, 300);
+    const [before, box] = [await total(page), page.getByLabel(label)];
+    check(`${name}: ${demo}: ${label} is a number box`, await box.getAttribute("type") === "number");
+    await box.fill("3");
+    await box.press("Enter");
+    await page.waitForTimeout(300);
+    // A group of contacts brings its header.
+    const added = demo === "Contacts" ? 4 : 3;
+    check(`${name}: ${demo}: Enter in ${label} adds that many`, await total(page) === before + added, `${before} > ${await total(page)}`);
+    if (demo !== "Feed") continue;
+    await page.getByLabel("at index").fill("1");
+    await page.getByLabel("at index").press("Enter");
+    await page.waitForTimeout(300);
+    check(`${name}: ${demo}: Enter in the insert box inserts`, await total(page) === before + 6, `${before} > ${await total(page)}`);
+  }
+});
+
 job("Inbox: mails start unread", async page => {
   const state = () => page.evaluate(() => [document.querySelector("#hud").textContent.split(" · ").slice(0, 2).join(), t.items(t.scroller()).filter(e => !e.querySelector(".new")).length].join());
   await openDemo(page, "Inbox");
@@ -641,6 +694,36 @@ const sources = page => page.waitForFunction(() => {
   const views = document.querySelectorAll(".sources .source-view");
   return views.length > 2 && [...views].every(v => v.querySelector("pre"));
 }, null, { timeout: 10000 });
+
+// On a wide screen the list is what a visitor sees first, not what is above it.
+job("wide: the list is high on the page", async page => {
+  for (const [width, height] of [[1709, 975], [1920, 1080], [1500, 900]]) {
+    await page.setViewportSize({ width, height });
+    for (const demo of all.filter(d => d !== "Page feed")) {
+      await openDemo(page, demo);
+      await page.waitForSelector("#timing");
+      const at = await page.evaluate(() => {
+        const box = e => e.getBoundingClientRect(), one = s => box(document.querySelector(s));
+        const [timing, lead, title, live] = [one("#timing"), one(".example > .lead"), one(".example h1"), one(".live")];
+        const over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        return { list: Math.round(box(t.scroller()).top), overlap: over(timing, lead) || over(timing, live) || (timing.left < title.left + 200), wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      // The feed has the most controls. At 1500 they wrap onto more rows, how many depends on the font.
+      check(`${name}: at ${width}x${height} ${demo} starts in the upper part`, at.list < height * ((demo === "Feed" ? .7 : .6) + (width === 1500 ? .06 : 0)), `at ${at.list}`);
+      check(`${name}: at ${width}x${height} ${demo}: the timing covers nothing`, !at.overlap && at.wide <= 0, JSON.stringify(at));
+    }
+  }
+  await page.setViewportSize({ width: 1709, height: 975 });
+  await openDemo(page, "Inbox");
+  await settle(page, 300);
+  const top = () => page.evaluate(() => t.scroller().getBoundingClientRect().top);
+  const was = await top();
+  for (const press of ["Mark all read", "Mark all unread", "Load 50 older", "New mail", "Last", "First"]) {
+    await button(page, press).click();
+    await page.waitForTimeout(250);
+    check(`${name}: wide: Inbox: ${press} leaves the list where it is on the page`, Math.abs(await top() - was) < 1, `${was} > ${await top()}`);
+  }
+});
 
 job("example picker", async page => {
   await openOverview(page, app);

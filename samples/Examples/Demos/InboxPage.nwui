@@ -17,10 +17,7 @@
         </div>
         <div class="bar">
             <HoldPicker Value="@hold" @onpick="HoldAt" />
-            <div class="go">
-                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-                <button type="button" class="primary" @onclick="Jump">Go</button>
-            </div>
+            <GoTo Value="@jump" Count="@(() => list.Count)" @onpick="Jump" />
         </div>
         <output id="hud">@Hud()</output>
         <output id="cost">@cost</output>
