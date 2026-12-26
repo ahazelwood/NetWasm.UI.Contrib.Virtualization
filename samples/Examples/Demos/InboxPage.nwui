@@ -5,8 +5,8 @@
         <div class="bar">
             <label class="field">Mails are
                 <select data-kind="" @bind="kind">
-                    <option value="reactive">reactive (their properties are signals)</option>
-                    <option value="plain">plain records (a change makes a new list)</option>
+                    <option value="reactive">reactive (signals)</option>
+                    <option value="plain">plain records</option>
                 </select>
             </label>
             <button type="button" @onclick="MarkAllRead">Mark all read</button>

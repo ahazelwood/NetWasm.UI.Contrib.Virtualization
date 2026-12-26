@@ -450,6 +450,12 @@ async function audit(p, label) {
 }
 const all = Object.keys(examples);
 const tooWide = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+// What sticks out furthest on the right, for the message of a check that fails.
+const widest = page => page.evaluate(() => {
+  const right = e => e.getBoundingClientRect().right;
+  const e = [...document.querySelectorAll("main *")].reduce((a, b) => right(b) > right(a) + 0.1 ? b : a);
+  return `<${e.localName} class="${e.className}"> ends at ${right(e).toFixed(1)}px`;
+});
 for (const demo of all) {
   job(`${demo}: accessibility`, async page => {
     await openDemo(page, demo);
@@ -470,7 +476,7 @@ for (const [width, height] of [[1920, 1080], [1500, 900], [1100, 800], [820, 100
     await sources(page);
     await page.waitForTimeout(200);
     const over = await tooWide(page);
-    check(`${name}: ${demo} at ${width}px: the page doesn't scroll sideways`, over <= 0, `${over}px too wide`);
+    check(`${name}: ${demo} at ${width}px: the page doesn't scroll sideways`, over <= 0, over <= 0 ? "" : `${over}px too wide: ${await widest(page)}`);
     const list = await page.evaluate(() => { const r = t.scroller().getBoundingClientRect(); return { width: r.width, left: r.left, right: innerWidth - r.right }; });
     check(`${name}: ${demo} at ${width}px: the list has room and is whole`, list.width >= Math.min(270, width * .75) && list.left >= 0 && list.right >= 0, JSON.stringify(list));
   }
