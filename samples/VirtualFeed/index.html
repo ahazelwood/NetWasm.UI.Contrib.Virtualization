@@ -73,9 +73,9 @@
       cursor: pointer; font-size: .85rem; transition: background .12s, color .12s; }
     .tab:hover { background: var(--soft); color: var(--ink); }
     .tab.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    /* The tabs need about 66rem: below that a menu takes their place, so every demo can be reached. */
+    /* The tabs need about 68rem, more with a wide system font: with less, a menu takes their place, so every demo can be reached. */
     .tab-menu { display: none; min-width: 0; }
-    @media (max-width: 67rem) {
+    @media (max-width: 72rem) {
       .tabs { display: none; }
       .tab-menu { display: block; }
     }

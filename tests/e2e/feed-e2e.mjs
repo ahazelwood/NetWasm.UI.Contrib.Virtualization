@@ -450,7 +450,7 @@ for (const [width, height] of [[1100, 800], [820, 1000], [375, 760]]) job(`at ${
 // The tabs show whole, or the menu does with every demo in it.
 job("demo picker", async page => {
   await openDemo(page, "Feed");
-  for (const width of [1440, 1100, 1074, 1070, 875, 375]) {
+  for (const width of [1440, 1154, 1150, 1074, 875, 375]) {
     await page.setViewportSize({ width, height: 800 });
     const cut = await page.evaluate(names => {
       const menu = document.querySelector(".tab-menu"), tabs = document.querySelector(".tabs");
