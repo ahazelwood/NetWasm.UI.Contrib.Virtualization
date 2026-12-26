@@ -103,10 +103,10 @@ One small app, published without the package (it shows its rows with `For`) and 
 
 | | Added | Added, Brotli |
 |---|--:|--:|
-| `VirtualMasonry` | 147,003 | 38,142 |
-| `VirtualList` | 168,673 | 43,657 |
-| `VirtualGrid` | 186,044 | 48,024 |
-| All three, with paged data, load-more and group headers | 290,080 | 72,555 |
+| `VirtualMasonry` | 146,825 | 38,062 |
+| `VirtualList` | 168,807 | 43,668 |
+| `VirtualGrid` | 186,164 | 48,128 |
+| All three, with paged data, load-more and group headers | 291,858 | 73,242 |
 
 The app without the package is 356,236 bytes, 96,752 with Brotli. An app pays only for what it uses: one with a list
 doesn't download the grid, the masonry, sticky group headers, paging or load-more unless it uses them.
