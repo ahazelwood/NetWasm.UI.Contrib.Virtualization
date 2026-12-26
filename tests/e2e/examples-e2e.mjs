@@ -367,6 +367,73 @@ job("Inbox: changes", async page => {
   }
 });
 
+// A click in a row answers in that row alone, also once rows have come, gone out of view and come back: one that is gone
+// must not act on the page any more, where its button's place may be another row's by now.
+for (const [demo, add, buttons, kinds] of [
+  ["Inbox", "New mail", ["Mark", "Star", "Archive"], ["reactive", "plain"]],
+  ["Feed", "Prepend", ["Show"], [null]],
+  ["Page feed", "Prepend", ["Show"], [null]],
+]) {
+  job(`${demo}: clicks on new rows`, async page => {
+    await page.addInitScript(() => {
+      globalThis.focused = [];
+      const focus = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function (...a) {
+        focused.push(this.closest("[data-index]")?.dataset.index);
+        return focus.apply(this, a);
+      };
+    });
+    await openDemo(page, demo);
+    const scroll = async to => {
+      await page.evaluate(to => {
+        const s = t.scroller();
+        if (getComputedStyle(s).overflowY === "visible") scrollTo(0, scrollY + s.getBoundingClientRect().top - 300 + to);
+        else s.scrollTop = to;
+      }, to);
+      await page.waitForTimeout(400);
+    };
+    for (const kind of kinds) {
+      if (kind) await page.locator("[data-kind]").selectOption(kind);
+      for (let i = 0; i < 4; i++) await button(page, add).click();
+      for (const to of [2500, 0, 1500, 0]) await scroll(to);
+      if (demo !== "Page feed") await page.evaluate(() => t.scroller().scrollIntoView({ block: "center" }));
+      await settle(page);
+      for (const what of buttons) {
+        for (let nth = 0; nth < 3; nth++) {
+          // The nth such button that is well in view, and the first row, which a click further down must leave alone.
+          const at = await page.evaluate(([what, nth]) => {
+            const s = t.scroller(), inPage = getComputedStyle(s).overflowY === "visible", v = s.getBoundingClientRect();
+            const [top, bottom] = [Math.max(inPage ? 300 : v.top, 80), Math.min(inPage ? innerHeight : v.bottom, innerHeight)];
+            const found = [...s.querySelectorAll("[data-index] button")]
+              .filter(b => (b.getAttribute("aria-label") ?? b.textContent.trim()).startsWith(what))
+              .map(b => ({ b, r: b.getBoundingClientRect() })).filter(x => x.r.top > top + 4 && x.r.bottom < bottom - 4)
+              .sort((a, b) => a.r.top - b.r.top)[nth];
+            if (!found) return null;
+            focused.length = 0;
+            globalThis.watchedRow = found.b.closest("[data-index]");
+            globalThis.watchedIndex = watchedRow.dataset.index;
+            globalThis.watchedTop = watchedRow.getBoundingClientRect().top;
+            return { x: found.r.left + found.r.width / 2, y: found.r.top + found.r.height / 2, index: watchedIndex };
+          }, [what, nth]);
+          const label = `${name}: ${demo}:${kind ? ` ${kind}:` : ""} ${what} number ${nth + 1} after new rows`;
+          if (!at) {
+            check(`${label}: there is one to click`, nth > 0, "none in view");
+            break;
+          }
+          await page.mouse.click(at.x, at.y);
+          await page.waitForTimeout(400);
+          const after = await page.evaluate(() => {
+            const row = document.querySelector(`[data-virtual-list] [data-index="${watchedIndex}"]`);
+            return { focused: [...focused], moved: row ? row.getBoundingClientRect().top - watchedTop : null };
+          });
+          check(`${label}: no other row takes the focus`, after.focused.every(i => i === at.index), `row ${at.index}, focus went to ${after.focused}`);
+          check(`${label}: it stays where it is`, after.moved !== null && Math.abs(after.moved) <= slack, `moved ${after.moved}`);
+        }
+      }
+    }
+  });
+}
+
 // With the mouse, on a mail the list's edge cuts through: a browser that focuses a button it only partly shows scrolls it
 // to the middle, which looks as if the list was loaded again. The
 // app moves the focus itself, as a mail that changed can be a new row.
