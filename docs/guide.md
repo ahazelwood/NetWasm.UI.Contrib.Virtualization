@@ -443,7 +443,7 @@ In a browser test, only what is in view is in the page: scroll to an item before
 ## Limits
 
 - A browser limits how tall an element can be (about 17 million pixels in Firefox, 33 million in Chromium and
-  WebKit): some 170,000 items of 100 pixels for all of them. The package doesn't work around it.
+  WebKit): some 170,000 items of 100 pixels for all of them, twice that outside Firefox. The package doesn't work around it.
 - Find-in-page and printing see only what is rendered.
 - A change of `Items`, and a masonry's jump to an item, cost time in proportion to their number;
   [scrolling doesn't](speed.md).

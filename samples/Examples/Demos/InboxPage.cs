@@ -54,6 +54,7 @@ public sealed partial class InboxPage
     private readonly Signal<string> kind = new("reactive");
     private readonly Signal<bool> arriving = new(false);
     private readonly Signal<string> hold = new("None");
+    private readonly Signal<string> batch = new("50");
     private readonly Signal<string> jump = new("5000");
     private readonly Signal<ItemRange> range = new(ItemRange.Empty);
     private readonly Signal<string> cost = new("Star a mail, or mark it read, to see what the change costs.");
@@ -167,22 +168,45 @@ public sealed partial class InboxPage
         unread.Value = asUnread ? mails.Value.Count : 0;
     });
 
-    private void NewMail() => Change("New mail", () =>
-    {
-        var next = new List<IMail>(mails.Value.Count + 1);
-        next.AddRange(Generate(1));
-        next.AddRange(mails.Value);
-        mails.Value = next;
-        unread.Value++;
-    });
+    private void NewMail() => Add("New mail", true, 1);
 
-    private void LoadOlder() => Change("Load older", () =>
+    private void AddBatch(bool atStart) => Add(atStart ? "Prepend" : "Append", atStart, Math.Max(1, Demo.Number(batch.Value, 50)));
+
+    // The box shows it, to add as many again.
+    private void AddMany(int count)
     {
-        var next = new List<IMail>(mails.Value);
-        next.AddRange(Generate(50));
-        mails.Value = next;
-        unread.Value += 50;
-    });
+        batch.Value = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        AddBatch(false);
+    }
+
+    private void Add(string name, bool atStart, int count)
+    {
+        var all = mails.Value;
+
+        // The list has no limit of its own, but a browser has one for how tall an element can be. Asked only for a long
+        // list, as it lays out the page: 100,000 fit in every browser.
+        if ((long)all.Count + count > 100_000)
+        {
+            var most = (int)Math.Min(SiteJs.MostRows(".inbox"), 1_000_000) / 10_000 * 10_000;
+            count = Math.Min(count, most - all.Count);
+            if (count <= 0)
+            {
+                cost.Value = $"{Demo.Count(all.Count)} mails: the most this browser can scroll.";
+                return;
+            }
+        }
+
+        // The number that was added: fewer than asked for, where the limit is near.
+        Change(count == 1 ? name : $"{name} {Demo.Count(count)}", () =>
+        {
+            var added = Generate(count);
+            var next = new List<IMail>(all.Count + count);
+            next.AddRange(atStart ? added : all);
+            next.AddRange(atStart ? all : added);
+            mails.Value = next;
+            unread.Value += count;
+        });
+    }
 
     // Runs a change, and says what it cost once it is on the page.
     private void Change(string name, Action change)

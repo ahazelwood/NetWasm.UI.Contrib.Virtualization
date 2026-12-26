@@ -39,7 +39,7 @@ public sealed class AppRoot : Component
             "The same feed scrolling with the page instead of in a box (ScrollsWithPage), with content above and below it.",
             ["FeedPage.nwui", "FeedPage.cs", "PostCard.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new FeedPage { Page = true }.Render()) { ScrollsWithPage = true },
         new("inbox", "Inbox",
-            "10,000 mails to star, read and archive, as reactive items or as plain records. The line above the list says what each change cost.",
+            "10,000 mails, or 100,000 and more, to star, read and archive, as reactive items or as plain records. The line above the list says what each change cost.",
             ["InboxPage.nwui", "InboxPage.cs", "MailRow.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new InboxPage().Render()),
         new("chat", "Chat",
             "Stays at the latest message as messages arrive (AnchorMode.End), lets go when you scroll up, and loads older ones above without a jump.",

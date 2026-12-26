@@ -164,7 +164,7 @@ const layouts = [
   { demo: "Feed", add: ["Prepend", "Append"], jump: true },
   { demo: "Page feed", add: ["Prepend", "Append"], jump: true },
   { demo: "Table", add: ["Prepend 10", "Append 10"], jumpButton: "Row 50,000" },
-  { demo: "Inbox", add: ["New mail", "Load 50 older"], jump: true },
+  { demo: "Inbox", add: ["New mail", "Append"], jump: true },
   { demo: "Grid", add: ["Prepend", "Append"], jump: true },
   { demo: "Masonry", add: ["Prepend", "Append"], jump: true },
   { demo: "Carousel", add: ["Prepend", "Append"], jump: true, sideways: true },
@@ -468,7 +468,7 @@ for (const demo of ["Feed", "Page feed", "Inbox", "Grid", "Masonry", "Carousel",
   });
 }
 job("Batch boxes: Enter adds", async page => {
-  for (const [demo, label] of [["Feed", "Batch"], ["Contacts", "Group of"], ["Grid", "Batch"], ["Masonry", "Batch"], ["Carousel", "Batch"]]) {
+  for (const [demo, label] of [["Feed", "Batch"], ["Inbox", "Batch"], ["Contacts", "Group of"], ["Grid", "Batch"], ["Masonry", "Batch"], ["Carousel", "Batch"]]) {
     await openDemo(page, demo);
     await settle(page, 300);
     const [before, box] = [await total(page), page.getByLabel(label)];
@@ -487,6 +487,52 @@ job("Batch boxes: Enter adds", async page => {
   }
 });
 
+// A long inbox: up to what the browser can scroll, and at that length it still answers in place. The times are printed,
+// not checked: they are the test machine's.
+job("Inbox: 100,000 mails and more", async page => {
+  await openDemo(page, "Inbox");
+  await settle(page, 300);
+  const timed = async (what, act) => {
+    await page.evaluate(() => addEventListener("click", () => {
+      const from = performance.now();
+      globalThis.took = null;
+      requestAnimationFrame(() => setTimeout(() => globalThis.took = performance.now() - from));
+    }, { capture: true, once: true }));
+    await act();
+    await page.waitForFunction(() => globalThis.took != null, null, { timeout: 60000 });
+    console.log(`time ${name}: Inbox: ${await total(page)} mails: ${what}: ${Math.round(await page.evaluate(() => took))} ms`);
+  };
+  const answers = async kind => {
+    const count = await total(page);
+    await timed(`${kind}: go to the last`, () => button(page, "Last").click());
+    await settle(page, 300);
+    const last = page.locator(`article[data-index="${count - 1}"]`);
+    check(`${name}: Inbox: ${count} ${kind} mails: the last can be reached`, await inView(page, count - 1) && Math.abs(await page.evaluate(() => t.toEnd())) < 2, await page.locator("#hud").textContent());
+    const place = await last.evaluate(e => e.getBoundingClientRect().top);
+    await timed(`${kind}: star one`, () => last.getByRole("button", { name: /^Star/ }).click());
+    await page.waitForTimeout(200);
+    check(`${name}: Inbox: ${count} ${kind} mails: a star shows, and the mail stays`, await last.locator(".star").getAttribute("aria-pressed") === "true" && Math.abs(await last.evaluate(e => e.getBoundingClientRect().top) - place) <= slack);
+    await timed(`${kind}: mark all read`, () => button(page, "Mark all read").click());
+    await timed(`${kind}: mark all unread`, () => button(page, "Mark all unread").click());
+    await timed(`${kind}: new mail`, () => button(page, "New mail").click());
+  };
+  await timed("append 100,000", () => button(page, "+100,000").click());
+  check(`${name}: Inbox: 100,000 more are added`, await total(page) === 110000 && await page.getByLabel("Batch").inputValue() === "100000", `${await total(page)}`);
+  await answers("reactive");
+  await page.locator("[data-kind]").selectOption("plain");
+  await settle(page, 300);
+  await answers("plain");
+  await page.locator("[data-kind]").selectOption("reactive");
+  await settle(page, 300);
+  for (let i = 0; i < 12 && !(await page.locator("#cost").textContent()).includes("the most this browser"); i++) {
+    await button(page, "+100,000").click();
+    await page.waitForTimeout(500);
+  }
+  const most = await total(page);
+  check(`${name}: Inbox: it says when the browser can't scroll more`, most >= 150000 && (await page.locator("#cost").textContent()).includes("the most this browser"), `${most}: ${await page.locator("#cost").textContent()}`);
+  await answers("reactive");
+});
+
 job("Inbox: mails start unread", async page => {
   const state = () => page.evaluate(() => [document.querySelector("#hud").textContent.split(" · ").slice(0, 2).join(), t.items(t.scroller()).filter(e => !e.querySelector(".new")).length].join());
   await openDemo(page, "Inbox");
@@ -494,7 +540,7 @@ job("Inbox: mails start unread", async page => {
   check(`${name}: Inbox: every mail starts unread`, await state() === "10,000 mails,10,000 unread,0", await state());
   await page.locator('article[data-index="0"]').getByRole("button", { name: /^Mark read/ }).click();
   await button(page, "New mail").click();
-  await button(page, "Load 50 older").click();
+  await button(page, "Append").click();
   await page.waitForTimeout(300);
   check(`${name}: Inbox: until it is marked, new and older ones too`, (await state()).startsWith("10,051 mails,10,050 unread"), await state());
   for (const kind of ["reactive", "plain"]) {
@@ -709,7 +755,7 @@ job("wide: the list is high on the page", async page => {
         return { list: Math.round(box(t.scroller()).top), overlap: over(timing, lead) || over(timing, live) || (timing.left < title.left + 200), wide: document.documentElement.scrollWidth - innerWidth };
       });
       // The feed has the most controls. At 1500 they wrap onto more rows, how many depends on the font.
-      check(`${name}: at ${width}x${height} ${demo} starts in the upper part`, at.list < height * ((demo === "Feed" ? .7 : .6) + (width === 1500 ? .06 : 0)), `at ${at.list}`);
+      check(`${name}: at ${width}x${height} ${demo} starts in the upper part`, at.list < height * ((demo === "Feed" ? .7 : .6) + (width === 1500 ? (demo === "Inbox" ? .13 : .06) : 0)), `at ${at.list}`);
       check(`${name}: at ${width}x${height} ${demo}: the timing covers nothing`, !at.overlap && at.wide <= 0, JSON.stringify(at));
     }
   }
@@ -718,7 +764,7 @@ job("wide: the list is high on the page", async page => {
   await settle(page, 300);
   const top = () => page.evaluate(() => t.scroller().getBoundingClientRect().top);
   const was = await top();
-  for (const press of ["Mark all read", "Mark all unread", "Load 50 older", "New mail", "Last", "First"]) {
+  for (const press of ["Mark all read", "Mark all unread", "Append", "New mail", "+100,000", "Last", "First"]) {
     await button(page, press).click();
     await page.waitForTimeout(250);
     check(`${name}: wide: Inbox: ${press} leaves the list where it is on the page`, Math.abs(await top() - was) < 1, `${was} > ${await top()}`);

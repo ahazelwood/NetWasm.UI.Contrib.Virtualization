@@ -14,6 +14,21 @@ export async function fetchText(path) {
 
 // How much of the window's top a sticky element covers once it sticks, and 0 where the stylesheet doesn't make it stick
 // (on a phone).
+/** How many rows as high as the highest one in `selector` fit in the tallest element this browser lays out. */
+export function mostRows(selector) {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;top:0;width:1px;height:1e9px;visibility:hidden";
+  // In a box that clips it, so the page doesn't get that long for a moment.
+  const box = document.createElement("div");
+  box.style.cssText = "position:absolute;top:0;width:1px;height:1px;overflow:hidden";
+  box.append(probe);
+  document.body.append(box);
+  const tallest = probe.getBoundingClientRect().height;
+  box.remove();
+  const row = Math.max(1, ...Array.from(document.querySelectorAll(`${selector} article`), e => e.offsetHeight));
+  return Math.floor(tallest / row);
+}
+
 export function stuckHeight(selector) {
   const element = document.querySelector(selector);
   if (!element) return 0;
