@@ -35,6 +35,28 @@ public class AnchoringTests
 
     private static int[] Ids(TestRenderer r) => r.FindAll("article p").Select(p => int.Parse(p.Text["item ".Length..])).ToArray();
 
+    // Start shows the top of the last item even when that isn't the end of the list, as a chat's jump to a long message
+    // does; End is the way to the end.
+    [Theory]
+    [InlineData(ScrollAlign.Start, 2900, 2900, false)]
+    [InlineData(ScrollAlign.End, 3200, 3300, true)]
+    public void After_a_jump_to_a_last_item_taller_than_the_view_Start_keeps_its_top_and_End_the_lists_end(
+        ScrollAlign align, double measured, double added, bool atEnd)
+    {
+        var items = new Signal<IReadOnlyList<Item>>(Items(30));
+        var (r, feed, list) = Render(items, l => l.AnchorMode = VirtualAnchorMode.End);
+        using var renderer = r;
+        list.ScrollToIndex(29, align);
+        Assert.Equal(2500, feed.ScrollTop);
+
+        r.SetRect(Row(r, 29), new Rect(0, 0, 400, 800));
+        Assert.Equal(measured, feed.ScrollTop);
+        Assert.Equal(atEnd, list.IsAtEnd);
+
+        items.Value = [.. items.Value, .. Items(1, firstId: 100)];
+        Assert.Equal(added, feed.ScrollTop);
+    }
+
     [Fact]
     public void Added_above_below_or_both_at_once_keeps_the_item_in_view_still()
     {

@@ -82,6 +82,7 @@ public class BoundedLoaderTests
     [Fact]
     public void Start_while_a_load_runs_does_nothing_and_a_late_result_after_dispose_is_ignored()
     {
+        using var inline = new Late();
         using var r = TestRenderer.Render(new Host());
         var pending = new TaskCompletionSource();
         var calls = 0;
