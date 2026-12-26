@@ -142,8 +142,9 @@ form.plain { display: contents; }
 /* Both of the inbox's lines on one row, where the longest of each fits: a line that wraps would move the list. */
 @media (min-width: 1680px) {
   .controls:has(> #cost) { display: flow-root; }
-  #hud:has(+ #cost) { float: inline-start; width: 49%; }
-  #hud + #cost { margin-inline-start: 49%; }
+  #hud:has(+ #cost) { float: inline-start; }
+  /* What the first line leaves: its own block, so it starts beside the float instead of under it. */
+  #hud + #cost { display: flow-root; text-align: end; }
 }
 /* The page feed's controls stay in reach where they leave room for the posts. */
 @media (min-width: 961px) and (min-height: 640px) {

@@ -344,7 +344,7 @@ job("Inbox: changes", async page => {
     await row(302).getByRole("button", { name: "Star" }).focus();
     await page.keyboard.press("Enter");
     await settle(page);
-    check(`${name}: Inbox: ${kind}: a star redraws ${redrawn} rows`, await cost() === `Star: rows redrawn: ${redrawn} · list read again: ${read}`, await cost());
+    check(`${name}: Inbox: ${kind}: a star redraws ${redrawn} rows`, await cost() === `Star: ${redrawn} rows drawn, list ${read === "yes" ? "re-read" : "not read"}`, await cost());
     check(`${name}: Inbox: ${kind}: and shows`, await row(302).locator(".star").getAttribute("aria-pressed") === "true");
     check(`${name}: Inbox: ${kind}: and keeps the focus`, await focus() === "302 ★", await focus());
 
@@ -352,7 +352,7 @@ job("Inbox: changes", async page => {
     await row(303).getByRole("button", { name: /^Mark/ }).focus();
     await page.keyboard.press("Enter");
     await settle(page);
-    check(`${name}: Inbox: ${kind}: reading a mail redraws ${redrawn} rows`, (await cost()).startsWith(`Read: rows redrawn: ${redrawn} `), await cost());
+    check(`${name}: Inbox: ${kind}: reading a mail redraws ${redrawn} rows`, (await cost()).startsWith(`Read: ${redrawn} rows drawn`), await cost());
     check(`${name}: Inbox: ${kind}: and shows`, await row(303).locator(".new").count() === 1 - was);
     check(`${name}: Inbox: ${kind}: and keeps the focus`, (await focus()).startsWith("303 Mark"), await focus());
 
@@ -511,9 +511,12 @@ job("Inbox: 100,000 mails and more", async page => {
     // In the list: the click may scroll the window. (And a browser keeps places this far down to 2 pixels or so.)
     const inList = () => last.evaluate(e => e.getBoundingClientRect().top - t.scroller().getBoundingClientRect().top);
     const place = await inList();
+    // It may have a star already, from when it was another kind.
+    const pressed = () => last.locator(".star").getAttribute("aria-pressed");
+    const starred = await pressed();
     await timed(`${kind}: star one`, () => last.getByRole("button", { name: /^Star/ }).click());
     await page.waitForTimeout(200);
-    check(`${name}: Inbox: ${count} ${kind} mails: a star shows, and the mail stays`, await last.locator(".star").getAttribute("aria-pressed") === "true" && Math.abs(await inList() - place) <= slack, `${place} > ${await inList()}`);
+    check(`${name}: Inbox: ${count} ${kind} mails: a star shows, and the mail stays`, await pressed() !== starred && Math.abs(await inList() - place) <= slack, `${place} > ${await inList()}`);
     await timed(`${kind}: mark all read`, () => button(page, "Mark all read").click());
     await timed(`${kind}: mark all unread`, () => button(page, "Mark all unread").click());
     await timed(`${kind}: new mail`, () => button(page, "New mail").click());
