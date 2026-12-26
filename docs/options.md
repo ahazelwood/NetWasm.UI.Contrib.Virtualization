@@ -155,7 +155,7 @@ Items of different heights, each in the shortest lane.
 | `ContentHeight` | The height of the tallest lane. |
 | `NearEndLoader` | The `BoundedLoader` behind `OnNearEnd`, or null without it. |
 | `PlaceOf(index)` | An item's `Lane` and its `Top` in pixels. |
-| `ScrollToIndex(index)` | Scrolls so that an item is at the top of the view. |
+| `ScrollToIndex(index)` | Scrolls so that an item is at the top of the view. With `AnchorMode` `End`, the last item takes the view to the end of the longest lane. |
 
 ## Choices
 
