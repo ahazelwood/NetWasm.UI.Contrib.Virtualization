@@ -20,8 +20,8 @@ const text = document.createElement("div");
 text.className = "timing-text";
 panel.append(toggle, text);
 
-// On a phone the numbers would push the demo off the screen: there they start hidden.
-let hidden = (localStorage.getItem("virtual-feed-stats") ?? (innerWidth < 700 ? "hidden" : "shown")) === "hidden";
+// On a phone or a tablet the numbers would push the demo off the screen: there they start hidden.
+let hidden = (localStorage.getItem("virtual-feed-stats") ?? (innerWidth <= 960 ? "hidden" : "shown")) === "hidden";
 function showHidden() {
   panel.classList.toggle("hidden", hidden);
   toggle.textContent = hidden ? "Show timing" : "Hide";
@@ -99,7 +99,8 @@ function watch() {
 function line(name, numbers) {
   const label = document.createElement("b");
   label.textContent = name;
-  return [label, ` ${numbers}`];
+  // Lines break between figures, not in one.
+  return [label, ` ${numbers.replace(/(?<!·) (?!·)/g, "\u00a0")}`];
 }
 
 // Each example page has a place of its own for the strip. It goes there before the page is first drawn: any later, it

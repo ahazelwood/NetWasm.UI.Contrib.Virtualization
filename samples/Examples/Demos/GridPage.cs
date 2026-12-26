@@ -53,7 +53,7 @@ public sealed partial class GridPage
         var copy = new List<Photo>(photos.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
         photos.Value = copy;
-        status.Value = $"added {n} at the {(atStart ? "top" : "end")}";
+        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
     }
 
     private void Jump()
@@ -62,7 +62,7 @@ public sealed partial class GridPage
         if (i >= 0 && i < photos.Value.Count)
         {
             list.ScrollToIndex(i);
-            status.Value = $"jumped to index {i}";
+            status.Value = $"jumped to index {Demo.Count(i)}";
         }
     }
 
@@ -74,7 +74,7 @@ public sealed partial class GridPage
         }
 
         var w = list.Window;
-        return $"{photos.Value.Count} photos · {list.ColumnCount} columns · rendering {w.First}–{w.Last} ({w.Count}){Demo.Also(status.Value)}";
+        return $"{Demo.Count(photos.Value.Count)} photos · {list.ColumnCount} columns · rendering {Demo.Count(w.First)}–{Demo.Count(w.Last)} ({Demo.Count(w.Count)}){Demo.Also(status.Value)}";
     }
 
     private List<Photo> Generate(int count)

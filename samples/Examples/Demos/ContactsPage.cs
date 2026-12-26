@@ -50,7 +50,7 @@ public sealed partial class ContactsPage
         var copy = new List<ContactRow>(rows.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Group("New " + (++nextGroup), n));
         rows.Value = copy;
-        status.Value = $"added a group of {n} at the {(atStart ? "top" : "end")}";
+        status.Value = $"added a group of {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
     }
 
     private void GoToLetter(string letter) =>
@@ -59,7 +59,7 @@ public sealed partial class ContactsPage
     private string Hud()
     {
         var w = range.Value;
-        return $"{rows.Value.Count} rows · rendering {w.First}–{w.Last} ({w.Count}){Demo.Also(status.Value)}";
+        return $"{Demo.Count(rows.Value.Count)} rows · rendering {Demo.Count(w.First)}–{Demo.Count(w.Last)} ({Demo.Count(w.Count)}){Demo.Also(status.Value)}";
     }
 
     private List<ContactRow> Contacts(int count)

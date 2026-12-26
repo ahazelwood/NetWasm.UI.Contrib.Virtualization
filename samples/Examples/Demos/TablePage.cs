@@ -76,5 +76,5 @@ public sealed partial class TablePage
         rows.Value = copy;
     }
 
-    private string Hud() => $"{rows.Value.Count} rows sorted by {sort.Value} · rendering {range.Value.First}–{range.Value.Last}";
+    private string Hud() => $"{Demo.Count(rows.Value.Count)} rows sorted by {sort.Value} · rendering {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
 }

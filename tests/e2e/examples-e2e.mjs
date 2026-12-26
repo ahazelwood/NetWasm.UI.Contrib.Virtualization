@@ -369,16 +369,16 @@ job("Inbox: changes", async page => {
 
 job("Infinite", async page => {
   await openDemo(page, "Infinite");
-  const posts = () => page.locator("#hud").textContent().then(s => Number(/^(\d+) of/.exec(s)[1]));
+  const posts = () => page.locator("#hud").textContent().then(s => Number(/^([\d,]+) of/.exec(s)[1].replaceAll(",", "")));
   await button(page, "To the end").click();
-  await page.waitForFunction(() => parseInt(document.querySelector("#hud").textContent) > 30, null, { timeout: 8000 });
+  await page.waitForFunction(() => parseInt(document.querySelector("#hud").textContent.replaceAll(",", "")) > 30, null, { timeout: 8000 });
   await page.locator("main input[type=checkbox]").check();
   await button(page, "To the end").click();
   await page.waitForSelector("[data-load-error]", { timeout: 15000 });
   const failedAt = await posts();
   await page.locator("main input[type=checkbox]").uncheck();
   await page.locator("[data-load-error] button").click();
-  await page.waitForFunction(n => parseInt(document.querySelector("#hud").textContent) > n, failedAt, { timeout: 8000 });
+  await page.waitForFunction(n => parseInt(document.querySelector("#hud").textContent.replaceAll(",", "")) > n, failedAt, { timeout: 8000 });
   check(`${name}: Infinite: loads more, stops at a failing server, and Retry goes on`, await posts() > failedAt);
 });
 

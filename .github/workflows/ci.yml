@@ -148,7 +148,10 @@ jobs:
 
       - name: Install Playwright
         working-directory: tests/e2e
-        run: npm install && npx playwright install --with-deps chromium
+        run: |
+          npm install
+          timeout --kill-after=15s 5m npx playwright install --with-deps chromium \
+            || timeout --kill-after=15s 5m npx playwright install --with-deps chromium
 
       - run: node tests/e2e/screenshots.mjs examples pictures https://ahazelwood.github.io/NetWasm.UI.Contrib.RawHtml/ comments
 

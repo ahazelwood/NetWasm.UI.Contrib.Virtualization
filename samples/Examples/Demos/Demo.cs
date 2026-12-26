@@ -30,6 +30,9 @@ internal static class Demo
     public static int Number(string text, int fallback) =>
         int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : fallback;
 
+    /// <summary>A number for a status line: 10,000.</summary>
+    public static string Count(int number) => number.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>The end of a status line: " · " and the text, if there is one.</summary>
     public static string Also(string text) => text.Length == 0 ? text : " · " + text;
 

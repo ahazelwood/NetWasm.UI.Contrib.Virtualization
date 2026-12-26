@@ -60,7 +60,7 @@ public sealed partial class MasonryPage
         var copy = new List<Pin>(pins.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
         pins.Value = copy;
-        status.Value = $"added {n} at the {(atStart ? "top" : "end")}";
+        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
     }
 
     private void Jump()
@@ -69,12 +69,12 @@ public sealed partial class MasonryPage
         if (i >= 0 && i < list.Count)
         {
             list.ScrollToIndex(i);
-            status.Value = $"jumped to index {i}";
+            status.Value = $"jumped to index {Demo.Count(i)}";
         }
     }
 
     private string Hud() => ready.Value
-        ? $"{pins.Value.Count} pins · {list.LaneCount} lanes · rendering {list.Rendered.Count}{Demo.Also(status.Value)}"
+        ? $"{Demo.Count(pins.Value.Count)} pins · {list.LaneCount} lanes · rendering {Demo.Count(list.Rendered.Count)}{Demo.Also(status.Value)}"
         : string.Empty;
 
     private List<Pin> Generate(int count)

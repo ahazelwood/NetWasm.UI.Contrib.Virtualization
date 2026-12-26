@@ -49,7 +49,7 @@ public sealed partial class InfinitePage
         : Loader is LoadState.Loading or LoadState.Waiting ? "Loading more…"
         : string.Empty;
 
-    private string Hud() => $"{posts.Value.Count} of {Limit} posts · {loads.Value} load attempts · loader {Loader}";
+    private string Hud() => $"{Demo.Count(posts.Value.Count)} of {Demo.Count(Limit)} posts · {Demo.Count(loads.Value)} load attempts · loader {Loader}";
 
     private static List<string> Batch(int from, int count)
     {

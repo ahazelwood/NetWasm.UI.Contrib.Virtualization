@@ -98,7 +98,7 @@ public sealed class AppRoot : Component
                         Link("/", Class("active"), "Examples"),
                         External(Docs, "Docs"),
                         NuGetLink(),
-                        External(Repo, "GitHub ", Span(Class("version"), "v" + SiteInfo.Version))))),
+                        External(Repo, "GitHub", SiteInfo.OnNuGet ? Span(Class("version"), "v" + SiteInfo.Version) : Spread())))),
             Main(
                 Class("site-main container page examples"),
                 Div(

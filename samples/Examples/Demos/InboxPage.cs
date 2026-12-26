@@ -261,7 +261,7 @@ public sealed partial class InboxPage
         }
     }
 
-    private string Hud() => $"{mails.Value.Count} mails · {unread.Value} unread · rendering {range.Value.First}–{range.Value.Last}";
+    private string Hud() => $"{Demo.Count(mails.Value.Count)} mails · {Demo.Count(unread.Value)} unread · rendering {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
 
     // Without `unread`, every third one is.
     private List<IMail> Generate(int count, bool? unread = null)

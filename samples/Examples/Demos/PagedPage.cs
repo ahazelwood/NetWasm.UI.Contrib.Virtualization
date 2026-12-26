@@ -78,8 +78,8 @@ public sealed partial class PagedPage
     }
 
     private string Hud() =>
-        $"{requests.Value} page requests · {failures.Value} failed (each page retries up to 3 times) · " +
-        (range.Value.IsEmpty ? "waiting for the first page" : $"rendering {range.Value.First}–{range.Value.Last}");
+        $"{Demo.Count(requests.Value)} page requests · {Demo.Count(failures.Value)} failed (each page retries up to 3 times) · " +
+        (range.Value.IsEmpty ? "waiting for the first page" : $"rendering {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}");
 
     private Person NewPerson()
     {

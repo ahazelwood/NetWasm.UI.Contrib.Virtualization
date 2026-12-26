@@ -46,7 +46,7 @@ public sealed partial class CarouselPage
         var copy = new List<Slide>(slides.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
         slides.Value = copy;
-        status.Value = $"added {n} at the {(atStart ? "left" : "right")} end";
+        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "left" : "right")} end";
     }
 
     private void Jump()
@@ -55,14 +55,14 @@ public sealed partial class CarouselPage
         if (i >= 0 && i < list.Count)
         {
             list.ScrollToIndex(i, ScrollAlign.Center);
-            status.Value = $"jumped to index {i}";
+            status.Value = $"jumped to index {Demo.Count(i)}";
         }
     }
 
     private string Hud()
     {
         var w = range.Value;
-        return $"{slides.Value.Count} cards · rendering {w.First}–{w.Last} ({w.Count}){Demo.Also(status.Value)}";
+        return $"{Demo.Count(slides.Value.Count)} cards · rendering {Demo.Count(w.First)}–{Demo.Count(w.Last)} ({Demo.Count(w.Count)}){Demo.Also(status.Value)}";
     }
 
     private List<Slide> Generate(int count)

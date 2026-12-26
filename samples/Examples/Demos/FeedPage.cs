@@ -118,7 +118,7 @@ public sealed partial class FeedPage
         var n = Math.Clamp(Demo.Number(batch.Value, 25), 1, 10_000);
         var i = Math.Clamp(index, 0, l.Count);
         l.InsertRange(i, Generate(n));
-        return $"added {n} at {i}";
+        return $"added {Demo.Count(n)} at {Demo.Count(i)}";
     });
 
     private void Remove(int index) => Change(l =>
@@ -126,7 +126,7 @@ public sealed partial class FeedPage
         var i = Math.Clamp(index, 0, l.Count);
         var n = Math.Clamp(Demo.Number(batch.Value, 25), 0, l.Count - i);
         l.RemoveRange(i, n);
-        return $"removed {n} at {i}";
+        return $"removed {Demo.Count(n)} at {Demo.Count(i)}";
     });
 
     private void RemoveLast() => Remove(Math.Max(0, posts.Value.Count - Demo.Number(batch.Value, 25)));
@@ -136,12 +136,12 @@ public sealed partial class FeedPage
         var i = Demo.Number(jump.Value, 0);
         if (i < 0 || i >= list.Count)
         {
-            status.Value = $"no post at index {i}";
+            status.Value = $"no post at index {Demo.Count(i)}";
             return;
         }
 
         list.ScrollToIndex(i, align.Value == "Center" ? ScrollAlign.Center : align.Value == "End" ? ScrollAlign.End : ScrollAlign.Start);
-        status.Value = $"jumped to index {i}";
+        status.Value = $"jumped to index {Demo.Count(i)}";
     }
 
     private void Forget()
@@ -193,7 +193,7 @@ public sealed partial class FeedPage
     {
         var w = range.Value;
         var moving = ready.Value && list.IsScrolling ? " · scrolling" : string.Empty;
-        return $"{posts.Value.Count} posts · rendering {w.First}–{w.Last} ({w.Count}) · {edges.Value}{moving}{Demo.Also(status.Value)}";
+        return $"{Demo.Count(posts.Value.Count)} posts · rendering {Demo.Count(w.First)}–{Demo.Count(w.Last)} ({Demo.Count(w.Count)}) · {edges.Value}{moving}{Demo.Also(status.Value)}";
     }
 
     private List<Post> Generate(int count)
