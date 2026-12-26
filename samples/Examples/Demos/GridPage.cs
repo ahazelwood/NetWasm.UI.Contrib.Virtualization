@@ -14,7 +14,7 @@ public sealed record Photo(int Id, string Caption, int Hue);
 /// 20,000 photos in a <see cref="VirtualGrid{T}"/> whose columns follow its width. Batches go in at the top or the end,
 /// the view holds where the user picks, and a jump lands on a photo's line.
 /// </summary>
-public sealed partial class GridPage
+public sealed partial class GridPage : IDemo
 {
     private static readonly string[] Places = ["Harbour", "Old town", "Ridge at dawn", "Market", "Lighthouse", "Rain on the bay", "Night train"];
 
@@ -29,6 +29,8 @@ public sealed partial class GridPage
     private readonly Signal<bool> ready = new(false);
 
     private int nextId;
+
+    public int Total => photos.Value.Count;
 
     partial void OnInit()
     {
@@ -49,11 +51,11 @@ public sealed partial class GridPage
 
     private void Add(bool atStart)
     {
-        var n = Math.Clamp(Demo.Number(batch.Value, 12), 1, 5000);
+        var n = Demo.Fit(photos.Value.Count, Math.Max(1, Demo.Number(batch.Value, 12)));
         var copy = new List<Photo>(photos.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
         photos.Value = copy;
-        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
+        status.Value = Demo.Added(n, atStart ? "the top" : "the end");
     }
 
     private void Jump(int i)

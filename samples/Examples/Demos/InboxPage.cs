@@ -44,7 +44,7 @@ public sealed partial class ReactiveMail : IMail
 }
 
 /// <summary>An inbox kept two ways, with what each change costs: how many rows it drew, and whether the list was read again.</summary>
-public sealed partial class InboxPage
+public sealed partial class InboxPage : IDemo
 {
     private static readonly string[] Senders = ["Ada", "Alan", "Barbara", "Edsger", "Grace", "Katherine", "Linus", "Margaret"];
     private static readonly string[] Subjects = ["Lunch on Friday?", "Build report", "Your invoice", "Notes from the meeting", "Photos", "Re: plans", "A question about the release"];
@@ -54,6 +54,7 @@ public sealed partial class InboxPage
     private readonly Signal<string> kind = new("reactive");
     private readonly Signal<bool> arriving = new(false);
     private readonly Signal<string> hold = new("None");
+    private readonly Signal<string> batch = new("50");
     private readonly Signal<string> jump = new("5000");
     private readonly Signal<ItemRange> range = new(ItemRange.Empty);
     private readonly Signal<string> cost = new("Star a mail, or mark it read, to see what the change costs.");
@@ -62,6 +63,8 @@ public sealed partial class InboxPage
     private int drawn;
     private int listReads;
     private int nextId;
+
+    public int Total => mails.Value.Count;
 
     partial void OnInit()
     {
@@ -167,22 +170,39 @@ public sealed partial class InboxPage
         unread.Value = asUnread ? mails.Value.Count : 0;
     });
 
-    private void NewMail() => Change("New mail", () =>
-    {
-        var next = new List<IMail>(mails.Value.Count + 1);
-        next.AddRange(Generate(1));
-        next.AddRange(mails.Value);
-        mails.Value = next;
-        unread.Value++;
-    });
+    private void NewMail() => Add("New mail", true, 1);
 
-    private void LoadOlder() => Change("Load older", () =>
+    private void AddBatch(bool atStart) => Add(atStart ? "Prepend" : "Append", atStart, Math.Max(1, Demo.Number(batch.Value, 50)));
+
+    // The box shows it, to add as many again.
+    private void AddMany(int count)
     {
-        var next = new List<IMail>(mails.Value);
-        next.AddRange(Generate(50));
-        mails.Value = next;
-        unread.Value += 50;
-    });
+        batch.Value = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        AddBatch(false);
+    }
+
+    private void Add(string name, bool atStart, int count)
+    {
+        var all = mails.Value;
+
+        count = Demo.Fit(all.Count, count);
+        if (count == 0)
+        {
+            cost.Value = $"{Demo.Count(all.Count)} mails: the most this browser can scroll.";
+            return;
+        }
+
+        // The number that was added: fewer than asked for, where the limit is near.
+        Change(count == 1 ? name : $"{name} {Demo.Count(count)}", () =>
+        {
+            var added = Generate(count);
+            var next = new List<IMail>(all.Count + count);
+            next.AddRange(atStart ? added : all);
+            next.AddRange(atStart ? all : added);
+            mails.Value = next;
+            unread.Value += count;
+        });
+    }
 
     // Runs a change, and says what it cost once it is on the page.
     private void Change(string name, Action change)
@@ -245,7 +265,7 @@ public sealed partial class InboxPage
 
     private void Jump(int i) => list.ScrollToIndex(i);
 
-    private string Hud() => $"{Demo.Count(mails.Value.Count)} mails · {Demo.Count(unread.Value)} unread · rendering {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
+    private string Hud() => $"{Demo.Count(mails.Value.Count)} mails · {Demo.Count(unread.Value)} unread · rows {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
 
     // Mails start unread, also after a reload: nothing is saved.
     private List<IMail> Generate(int count)

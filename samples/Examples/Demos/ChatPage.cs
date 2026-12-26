@@ -14,7 +14,7 @@ public sealed record Message(int Id, bool Mine, string Author, string Text, int 
 /// A chat: it opens at the latest message and stays there as messages arrive (some with pictures that load late),
 /// lets go when the user scrolls up, and loads older messages above without moving what is on screen.
 /// </summary>
-public sealed partial class ChatPage
+public sealed partial class ChatPage : IDemo
 {
     private static readonly string[] Lines =
     [
@@ -31,6 +31,8 @@ public sealed partial class ChatPage
     private readonly Random random = new(3);
     private int oldest;
     private int newest;
+
+    public int Total => messages.Value.Count;
 
     partial void OnInit()
     {

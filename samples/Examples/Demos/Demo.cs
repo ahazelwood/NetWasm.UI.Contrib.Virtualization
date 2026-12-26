@@ -1,10 +1,19 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using NetWasm.UI;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;
 
 namespace Examples.Demos;
+
+/// <summary>What the site shows about a demo's list besides the demo: how many items it has.</summary>
+public interface IDemo
+{
+    int Total { get; }
+
+    Node Render();
+}
 
 /// <summary>Helpers the demos share.</summary>
 internal static class Demo
@@ -29,6 +38,23 @@ internal static class Demo
 
     public static int Number(string text, int fallback) =>
         int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : fallback;
+
+    /// <summary>
+    /// How many items of <paramref name="size"/> pixels a list can have. It has no limit of its own, but a browser has
+    /// one for how tall an element can be. A little is kept free, for items that turn out larger than their estimate.
+    /// </summary>
+    public static int Most(double tallest, double size) => (int)Math.Min(tallest * 0.97 / Math.Max(1, size), 10_000_000);
+
+    /// <summary>How many of <paramref name="wanted"/> items still fit in a list that has <paramref name="count"/>.</summary>
+    public static int Fit(int count, int wanted)
+    {
+        var size = SiteJs.ItemSize(count);
+        return Math.Clamp(wanted, 0, Math.Max(0, Most(SiteJs.Tallest(), size > 0 ? size : 300) - count));
+    }
+
+    /// <summary>What a batch did, for a status line. None fits: the list is as long as the browser allows.</summary>
+    public static string Added(int count, string where) =>
+        count > 0 ? $"added {Count(count)} at {where}" : "this is the most this browser can scroll";
 
     /// <summary>A number for a status line: 10,000.</summary>
     public static string Count(int number) => number.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);

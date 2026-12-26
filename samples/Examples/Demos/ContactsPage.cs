@@ -16,7 +16,7 @@ public sealed record ContactRow(string Key, string Text, bool IsHeader);
 /// of new contacts go in at the top or the end, and the view holds where the user picks; the letter bar jumps to a
 /// group.
 /// </summary>
-public sealed partial class ContactsPage
+public sealed partial class ContactsPage : IDemo
 {
     private static readonly string[] First = ["Ada", "Ben", "Cleo", "Dev", "Esme", "Femi", "Gus", "Hana", "Ivo", "Jun", "Kai", "Lena", "Milo", "Nia", "Omar", "Pia"];
 
@@ -30,6 +30,8 @@ public sealed partial class ContactsPage
 
     private readonly Random random = new(11);
     private int nextGroup;
+
+    public int Total => rows.Value.Count;
 
     partial void OnInit() => rows.Value = Contacts(5000);
 
@@ -46,11 +48,15 @@ public sealed partial class ContactsPage
 
     private void Add(bool atStart)
     {
-        var n = Math.Clamp(Demo.Number(batch.Value, 20), 1, 2000);
-        var copy = new List<ContactRow>(rows.Value);
-        copy.InsertRange(atStart ? 0 : copy.Count, Group("New " + (++nextGroup), n));
-        rows.Value = copy;
-        status.Value = $"added a group of {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
+        var n = Demo.Fit(rows.Value.Count, Math.Max(1, Demo.Number(batch.Value, 20)));
+        if (n > 0)
+        {
+            var copy = new List<ContactRow>(rows.Value);
+            copy.InsertRange(atStart ? 0 : copy.Count, Group("New " + (++nextGroup), n));
+            rows.Value = copy;
+        }
+
+        status.Value = Demo.Added(n, atStart ? "the top" : "the end");
     }
 
     private void GoToLetter(string letter) =>

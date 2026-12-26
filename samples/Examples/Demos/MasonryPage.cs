@@ -14,7 +14,7 @@ public sealed record Pin(int Id, int PictureHeight, string Note, int Hue);
 /// 5,000 tiles of different heights in a <see cref="VirtualMasonry{T}"/>. Pictures arrive late, so tiles grow after
 /// they render; batches go in at the top or the end, and the view holds where the user picks.
 /// </summary>
-public sealed partial class MasonryPage
+public sealed partial class MasonryPage : IDemo
 {
     private static readonly string[] Notes =
     [
@@ -38,6 +38,8 @@ public sealed partial class MasonryPage
     private readonly Random random = new(7);
     private int nextId;
 
+    public int Total => pins.Value.Count;
+
     partial void OnInit()
     {
         pins.Value = Generate(5000);
@@ -56,11 +58,11 @@ public sealed partial class MasonryPage
 
     private void Add(bool atStart)
     {
-        var n = Math.Clamp(Demo.Number(batch.Value, 10), 1, 5000);
+        var n = Demo.Fit(pins.Value.Count, Math.Max(1, Demo.Number(batch.Value, 10)));
         var copy = new List<Pin>(pins.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
         pins.Value = copy;
-        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
+        status.Value = Demo.Added(n, atStart ? "the top" : "the end");
     }
 
     private void Jump(int i)
