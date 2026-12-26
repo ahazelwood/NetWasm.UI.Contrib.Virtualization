@@ -52,9 +52,22 @@ space inside them (`padding`), not around them (`margin`).
 | `VirtualGrid<T>` | Photos, products | Equal columns that follow the width; a line is as high as its tallest item |
 | `VirtualMasonry<T>` | Boards of pictures | Columns of items of different heights, each item in the shortest one |
 
-An app pays only for what it uses: one with a list doesn't download the grid, the masonry, sticky group headers, paging
-or load-more unless it uses them. [docs/size.md](https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual/blob/main/docs/size.md)
-has what each part adds.
+## What it adds to an app
+
+One small app, published without the package (it shows its rows with `For`) and again with each layout. Release,
+`NetWasmOptimization=Oz`, NetWasm.UI 0.23.0; the `.wasm` and the JavaScript together, in bytes:
+
+| | Added | Added, Brotli |
+|---|--:|--:|
+| `VirtualMasonry` | 147,003 | 38,142 |
+| `VirtualList` | 168,673 | 43,657 |
+| `VirtualGrid` | 186,044 | 48,024 |
+| All three, with paged data, load-more and group headers | 290,080 | 72,555 |
+
+The app without the package is 356,236 bytes, 96,752 with Brotli. An app pays only for what it uses: one with a list
+doesn't download the grid, the masonry, sticky group headers, paging or load-more unless it uses them.
+[docs/size.md](https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtual/blob/main/docs/size.md) has what each option adds,
+and CI fails when a part grows past its limit.
 
 ## What stays still
 
