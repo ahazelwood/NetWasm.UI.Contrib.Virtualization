@@ -205,7 +205,10 @@ internal sealed class MasonryCore : Component, INearEndOwner
         ? Locate(index)
         : throw new ArgumentOutOfRangeException(nameof(index));
 
-    /// <summary>Scrolls so item <paramref name="index"/> is at the top of the view, held there as sizes settle.</summary>
+    /// <summary>
+    /// Scrolls so item <paramref name="index"/> is at the top of the view, held there as sizes settle. With
+    /// <see cref="VirtualAnchorMode.End"/>, the last item takes the view to the end of the longest lane.
+    /// </summary>
     public void ScrollToIndex(int index)
     {
         if ((uint)index >= (uint)list.Count)
@@ -914,10 +917,11 @@ internal sealed class MasonryCore : Component, INearEndOwner
             StartAt(index);
         }
 
-        // There first, as the end isn't known before the items below it have a place, and then no further than the end.
+        // There first, as the end isn't known before the items below it have a place, and then no further than the end. With
+        // lanes of different lengths the last item can be well above the end: a view to be held there goes to the end itself.
         var from = scrollTop;
         scrollTop = top[index];
-        Settle(toEnd: false, clamp: true);
+        Settle(toEnd: index == list.Count - 1 && (AnchorMode & VirtualAnchorMode.End) != 0, clamp: true);
         if (Math.Abs(scrollTop - from) > 0.01)
         {
             scrollPending = scrollAbsolute = true;

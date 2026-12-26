@@ -289,6 +289,25 @@ public class GridAndMasonryTests
         Assert.Equal(600, Board(r).ScrollTop);
     }
 
+    [Theory]
+    [InlineData(VirtualAnchorMode.End, 1100)]
+    [InlineData(VirtualAnchorMode.None, 900)]
+    public void After_a_jump_to_the_last_item_a_view_held_at_the_end_stays_there_when_another_lane_ends_lower(VirtualAnchorMode mode, double expected)
+    {
+        var items = Items(30);
+        var masonry = Masonry(() => items, m => m.AnchorMode = mode);
+        using var r = TestRenderer.Render(masonry);
+        var board = Board(r);
+        masonry.ScrollToIndex(29);
+        Assert.Equal(500, board.ScrollTop);
+
+        // The last item is at 900, in another lane than this one, which now ends at 1600: 1100 is the end of the view's way.
+        r.SetRect(Tile(r, 28), new Rect(0, 0, 200, 700));
+
+        Assert.Equal(1600, masonry.ContentHeight);
+        Assert.Equal(expected, board.ScrollTop);
+    }
+
     [Fact]
     public void Lanes_follow_the_width_and_sizes_measured_at_another_width_are_estimates_again()
     {
