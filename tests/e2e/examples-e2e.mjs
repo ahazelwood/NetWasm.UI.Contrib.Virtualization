@@ -367,6 +367,46 @@ job("Inbox: changes", async page => {
   }
 });
 
+// With the mouse, on a mail the list's edge cuts through: a browser that focuses a button it only partly shows scrolls it
+// to the middle, which looks as if the list was loaded again. The
+// app moves the focus itself, as a mail that changed can be a new row.
+for (const width of [1440, 390]) {
+  job(`Inbox: clicks at the edge, ${width} wide`, async page => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDemo(page, "Inbox");
+    const boxTop = () => page.evaluate(() => t.scroller().getBoundingClientRect().top);
+    for (const [kind, slackHere] of [["reactive", slack], ["plain", 40]]) {
+      await page.locator("[data-kind]").selectOption(kind);
+      for (const what of ["Mark", "Star", "Archive"]) {
+        await page.evaluate(() => { const s = t.scroller(); s.scrollIntoView({ block: "center" }); s.scrollTop = 3000; });
+        await settle(page, 300);
+        // Scrolls until the list's end cuts through the button, 12 pixels of it in view.
+        const at = await page.evaluate(async what => {
+          const s = t.scroller(), end = () => s.getBoundingClientRect().bottom;
+          const button = e => [...e.querySelectorAll("button")].find(b => b.getAttribute("aria-label").startsWith(what));
+          const row = t.items(s).filter(e => button(e).getBoundingClientRect().top > end() - 60)[0];
+          s.scrollTop += button(row).getBoundingClientRect().top + 12 - end();
+          await new Promise(done => setTimeout(done, 400));
+          const r = button(row).getBoundingClientRect();
+          globalThis.above = t.items(s).filter(e => e.getBoundingClientRect().bottom < end() - 60).at(-1);
+          globalThis.aboveTop = globalThis.above.getBoundingClientRect().top;
+          return { x: r.left + r.width / 2, y: end() - 6, cut: end() - r.top };
+        }, what);
+        const [top, cost] = [await boxTop(), await page.locator("#cost").textContent()];
+        await page.mouse.click(at.x, at.y);
+        await page.waitForTimeout(500);
+        const moved = await page.evaluate(() => globalThis.above.isConnected ? globalThis.above.getBoundingClientRect().top - globalThis.aboveTop : null);
+        const says = await page.locator("#cost").textContent();
+        const label = `${name}: Inbox: ${width} wide: ${kind}: ${what} on a mail cut off at the end`;
+        const allowed = what === "Archive" ? 40 : slackHere;
+        check(`${label} was clicked`, says.startsWith(what === "Mark" ? "Read:" : `${what}:`), `${cost} > ${says}, ${at.cut} px in view`);
+        check(`${label}: the list stays`, moved !== null && Math.abs(moved) <= allowed, `moved ${moved}`);
+        check(`${label}: and so does its box`, Math.abs(await boxTop() - top) < 1, `${top} > ${await boxTop()}`);
+      }
+    }
+  });
+}
+
 job("Infinite", async page => {
   await openDemo(page, "Infinite");
   const posts = () => page.locator("#hud").textContent().then(s => Number(/^([\d,]+) of/.exec(s)[1].replaceAll(",", "")));
