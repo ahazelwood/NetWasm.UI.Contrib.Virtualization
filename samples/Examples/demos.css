@@ -1,0 +1,137 @@
+/* The demos: their controls, and the items their lists show. Everything here is under .live-body, so the shell (site.css)
+   and the demos don't reach each other. */
+
+/* Controls: a card of labelled rows; buttons that belong together sit in one segmented group. The base button rule is
+   wrapped in :where(), so the variants (.primary, .danger, .quiet) win over it. */
+.live-body { font-size: .95rem; }
+.controls { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: .35rem .75rem; margin-bottom: .9rem; }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem .7rem; align-items: center; padding: .45rem 0; font-size: .88rem; }
+.bar + .bar { border-top: 1px solid var(--border); }
+.bar-title { flex: 0 0 4.6rem; font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.field { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); }
+.check { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; min-height: 2rem; }
+.check input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
+.live-body button, .live-body select, .live-body input:not([type=checkbox]) { font: inherit; line-height: 1.2; color: var(--text); }
+.live-body :where(button) { min-height: 2rem; background: var(--surface-2); border: 1px solid #45456a; border-radius: 8px; padding: .32rem .75rem; cursor: pointer; transition: background .12s, border-color .12s; }
+.live-body :where(button):hover { background: #2a2a45; border-color: #6d6d9c; }
+.live-body button.primary { background: #6a48ff; border-color: #6a48ff; color: #fff; }
+.live-body button.primary:hover { background: #5a36f0; border-color: #a390ff; }
+.live-body button.danger { color: #ff9db2; }
+.live-body button.danger:hover { background: #3a1f30; border-color: #ff6b8b; }
+.live-body button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.live-body button.quiet:hover { color: var(--text); background: var(--surface-2); }
+.live-body select, .live-body input:not([type=checkbox]) { min-height: 2rem; max-width: 100%; background: var(--bg); border: 1px solid #5a5a80; border-radius: 8px; padding: .3rem .5rem; }
+.live-body select:hover, .live-body input:not([type=checkbox]):hover { border-color: #8585b0; }
+.live-body input.num { width: 5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; }
+.live-body .seg > button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+.live-body .seg > button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.live-body .seg > button:hover, .live-body .seg > button:focus-visible { position: relative; z-index: 1; }
+#hud, #cost { display: block; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .84rem; padding: .4rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+
+/* The timing strip (timing.mjs) */
+#timing { display: flex; align-items: flex-start; gap: .75rem; color: var(--muted); font: .76rem/1.55 var(--mono); }
+#timing .timing-text { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+/* A height of its own: numbers that wrap would move the demo below. */
+#timing .timing-text { height: 4.65em; }
+#timing b { color: var(--accent-2); font-weight: 600; }
+#timing .timing-toggle { order: 1; margin-left: auto; font: 600 .78rem var(--sans); color: var(--text); background: var(--surface-2); border: 1px solid #45456a; border-radius: 7px; padding: .25rem .6rem; cursor: pointer; }
+#timing .timing-toggle:hover { background: #2a2a45; border-color: #6d6d9c; }
+#timing.hidden .timing-text { display: none; }
+
+/* The boxes the lists scroll in */
+.row { max-width: 100%; transition: margin-left .2s; }
+.feed, .table-list { height: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.feed:focus-visible, .table-list:focus-visible { outline-offset: -2px; }
+/* Spacing inside the row (padding), not margins: rows are measured by their border box. */
+.feed article { padding: .4rem .6rem; }
+.feed article:focus { outline: 2px solid var(--accent-2); outline-offset: -2px; border-radius: 8px; }
+.feed-header, .feed-footer { padding: .6rem .8rem; color: var(--muted); font-size: .9rem; }
+.empty { color: var(--muted); padding: 1rem; }
+/* "Shift layout": a banner opens above the list and the list moves right, so it changes place without a resize. */
+.shift { height: 0; transition: height .2s; background: var(--accent-soft); border-radius: 8px; }
+.shift.on { height: 4rem; }
+.row.shifted { margin-left: min(6rem, 12vw); max-width: calc(100% - min(6rem, 12vw)); }
+/* Each item's index now, which is what "Go to index" takes: an item's own number stays when others are added before it,
+   and its index doesn't. The list keeps data-index up to date. Not under a fast-scroll placeholder, which has the card's
+   whole height. */
+.indexed article[data-index]::after { content: "index " attr(data-index); display: block; padding: .1rem .5rem .25rem; font-size: .75rem; color: var(--muted); text-align: end; }
+.indexed article:has(.seek)::after { content: none; }
+
+/* Feed */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .85rem 1rem; }
+.card h2 { margin: 0 0 .3rem; font-size: 1.02rem; }
+.card p { margin: .35rem 0; line-height: 1.5; overflow-wrap: anywhere; }
+.card .meta { color: var(--muted); font-size: .82rem; }
+.card img { display: block; width: 100%; border-radius: 8px; margin-top: .5rem; }
+.card .loading { height: 0; }
+.seek { height: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .85rem 1rem; }
+.seek-line { display: block; height: .8rem; margin: .3rem 0; background: var(--surface-2); border-radius: .3rem; }
+.seek-line.short { width: 40%; }
+.after-list { color: var(--muted); padding: 2rem 0 40vh; }
+
+/* Inbox */
+.mail { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .5rem .75rem; }
+.mail-text { flex: 1 1 12rem; min-width: 0; font-size: .92rem; color: var(--muted); overflow-wrap: anywhere; }
+.mail strong { font-weight: 500; }
+.mail.unread { background: var(--surface-2); }
+.mail.unread .mail-text { color: var(--text); }
+.mail.unread strong { font-weight: 700; }
+.mail .new { margin-inline-start: .4rem; background: #5a36f0; color: #fff; border-radius: 999px; padding: .05rem .5rem; font-size: .72rem; font-weight: 600; }
+.mail .star { min-width: 2.2rem; color: #ffcb6b; font-size: 1rem; }
+
+/* Chat */
+.chat article { padding: .25rem .6rem; display: flex; flex-direction: column; }
+.bubble { align-self: flex-start; max-width: 75%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: .45rem .8rem; }
+.bubble.mine { align-self: flex-end; background: #35257d; border-color: #5a45b8; }
+.bubble small { color: var(--muted); }
+.bubble.mine small { color: #cfc6ff; }
+.bubble p { margin: .15rem 0; }
+.bubble .picture { border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); margin-top: .3rem; min-width: 10rem; }
+.compose { display: flex; gap: .5rem; margin-top: .75rem; }
+.compose input { flex: 1; min-width: 0; }
+
+/* Contacts */
+.contacts-list article { padding: 0; }
+.letter { background: #35257d; color: #fff; font-weight: 650; padding: .35rem .9rem; }
+.contact { padding: .7rem .9rem; border-bottom: 1px solid var(--border); }
+.letters { gap: .25rem; }
+.live-body .letter-jump { min-width: 2rem; padding: .1rem .2rem; }
+
+/* Grid, masonry, carousel */
+.grid-list article, .masonry-list article { padding: 0; }
+.tile, .pin { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.tile .swatch { height: 120px; }
+.tile .caption, .pin .caption { padding: .45rem .6rem; font-size: .82rem; color: var(--muted); }
+.pin .swatch.loading { background: var(--surface-2); }
+.carousel-list { padding: .5rem 0; }
+.carousel-list article { padding: 0; height: 100%; display: flex; flex-direction: column; }
+.slide { flex: 1; min-height: 0; border-radius: 10px; padding: .8rem 1rem; white-space: nowrap; color: #17172a; }
+.slide p { margin: .4rem 0 0; }
+
+/* Table */
+.table-list table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.table-list th, .table-list td { padding: .4rem .6rem; text-align: left; vertical-align: top; }
+.table-list th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
+.table-list td { border-bottom: 1px solid var(--border); }
+.table-list td:last-child { max-width: 18rem; }
+.table-list thead tr::after, .table-list tr[data-index]::after { display: table-cell; padding: .4rem .6rem; text-align: right; }
+.table-list thead tr::after { content: "Index"; position: sticky; top: 0; background: var(--surface-2); font-weight: bold; z-index: 1; }
+.table-list tr[data-index]::after { content: attr(data-index); border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; }
+
+/* Paged data */
+.person { padding: .5rem .8rem; border-bottom: 1px solid var(--border); }
+.person p { margin: .2rem 0 0; color: var(--muted); font-size: .88rem; }
+.person .city { color: var(--muted); font-size: .88rem; }
+.person.placeholder { color: var(--muted); background: repeating-linear-gradient(90deg, var(--bg), var(--bg) 1rem, var(--bg-alt) 1rem, var(--bg-alt) 2rem); }
+
+/* The page feed's controls stay in reach where they leave room for the posts. */
+@media (min-width: 961px) and (min-height: 640px) {
+  .controls.sticky { position: sticky; top: 72px; z-index: 2; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+}
+@media (max-width: 960px) { #timing .timing-text { height: 9.3em; } }
+@media (max-width: 600px) {
+  .bar-title { flex-basis: 100%; }
+  .bubble { max-width: 88%; }
+  .table-list th, .table-list td, .table-list thead tr::after, .table-list tr[data-index]::after { padding: .4rem .35rem; }
+}

@@ -1,0 +1,33 @@
+@using NetWasm.UI.Contrib
+@using ContactList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.ContactRow>
+<div class="page">
+    <div class="controls">
+        <div class="bar">
+            <label class="field">Group of <input class="num" inputmode="numeric" @bind="batch" /></label>
+            <div class="seg">
+                <button type="button" @onclick="() => Add(true)">Prepend</button>
+                <button type="button" @onclick="() => Add(false)">Append</button>
+            </div>
+            <HoldPicker Value="@hold" @onpick="HoldAt" />
+        </div>
+        <div class="bar letters">
+            @foreach (var letter in Letters) {
+                <button type="button" class="letter-jump" @onclick="() => GoToLetter(letter)">@letter</button>
+            }
+        </div>
+        <output id="hud">@Hud()</output>
+    </div>
+    <div class="row" style="width:28rem;height:70vh">
+        <ContactList @ref="list" class="feed contacts-list"
+                     Items="@(() => rows.Value)"
+                     Key="@(r => r.Key)"
+                     IsGroupHeader="@(r => r.IsHeader)"
+                     EstimatedSize="@(r => r.IsHeader ? 32 : 44)"
+                     Label="Contacts"
+                     OnRangeChanged="@(w => range.Value = w)">
+            <template slot="Row" context="row">
+                <div class="@(row.IsHeader ? "letter" : "contact")">@row.Text</div>
+            </template>
+        </ContactList>
+    </div>
+</div>

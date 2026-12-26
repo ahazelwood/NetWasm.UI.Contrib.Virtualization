@@ -1,0 +1,93 @@
+@using NetWasm.UI.Contrib
+@using PostList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.Post>
+<div class="page">
+    <div class="@(Page ? "controls sticky" : "controls")" @ref="controls">
+        <div class="bar">
+            <span class="bar-title">Items</span>
+            <label class="field">Batch <input class="num" inputmode="numeric" @bind="batch" /></label>
+            <div class="seg">
+                <button type="button" @onclick="() => Add(0)">Prepend</button>
+                <button type="button" @onclick="() => Add(int.MaxValue)">Append</button>
+            </div>
+            <label class="field">at index <input class="num" inputmode="numeric" @bind="at" /></label>
+            <div class="seg">
+                <button type="button" @onclick="() => Add(Demo.Number(at.Value, 0))">Insert</button>
+                <button type="button" class="danger" @onclick="() => Remove(Demo.Number(at.Value, 0))">Remove</button>
+            </div>
+            <div class="seg">
+                <button type="button" class="danger" @onclick="() => Remove(0)">Remove first</button>
+                <button type="button" class="danger" @onclick="RemoveLast">Remove last</button>
+            </div>
+        </div>
+        <div class="bar">
+            <span class="bar-title">Navigate</span>
+            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+            <select aria-label="Align" @bind="align">
+                <option value="Start">Start</option>
+                <option value="Center">Center</option>
+                <option value="End">End</option>
+            </select>
+            <button type="button" class="primary" @onclick="Jump">Go</button>
+            <div class="seg">
+                <button type="button" @onclick="() => list.ScrollToIndex(0)">Top</button>
+                <button type="button" @onclick="() => list.ScrollToIndex(list.Count - 1, ScrollAlign.End)">End</button>
+            </div>
+            <HoldPicker Value="@hold" @onpick="HoldAt" />
+        </div>
+        <div class="bar">
+            <span class="bar-title">Layout</span>
+            <label class="field">Width
+                <select @bind="width">
+                    <option value="42rem">42rem</option>
+                    <option value="28rem">28rem</option>
+                    <option value="20rem">20rem</option>
+                    <option value="100%">100%</option>
+                </select>
+            </label>
+            @if (!Page) {
+                <label class="field">Height
+                    <select @bind="height">
+                        <option value="70vh">70vh</option>
+                        <option value="40vh">40vh</option>
+                        <option value="90vh">90vh</option>
+                        <option value="300px">300px</option>
+                    </select>
+                </label>
+            }
+            <button type="button" @onclick="() => shifted.Value = !shifted.Value">Shift layout</button>
+            <div class="seg">
+                <button type="button" @onclick="() => ToggleAll(true)">Expand all</button>
+                <button type="button" @onclick="() => ToggleAll(false)">Collapse all</button>
+            </div>
+            <label class="check"><input type="checkbox" @bind="seekOn" /> Placeholders when flung</label>
+            <button type="button" class="quiet" @onclick="Forget">Forget saved place</button>
+        </div>
+        <output id="hud">@Hud()</output>
+    </div>
+    <div class="@(shifted.Value ? "shift on" : "shift")"></div>
+    <div class="@(shifted.Value ? "row shifted" : "row")" style="@RowStyle()">
+        <PostList @ref="list" class="feed indexed"
+                  Items="@(() => posts.Value)"
+                  Key="@(p => p.Id)"
+                  EstimatedSize="@Estimate"
+                  Overscan="@(600)"
+                  Label="Posts"
+                  ScrollsWithPage="@Page"
+                  InitialState="@back?.State"
+                  AnchorMode="@Demo.Mode(hold.Peek())"
+                  OnRangeChanged="@(w => range.Value = w)"
+                  OnEdgesChanged="@ShowEdges">
+            <template slot="Header">
+                <div class="feed-header"><strong>@(Page ? "Your feed, scrolling with the page" : "Your feed")</strong></div>
+            </template>
+            <template slot="Row" context="post">
+                <PostCard Post="@post" IsOpen="@(() => IsOpen(post))" @onflip="() => Flip(post)" />
+            </template>
+            <template slot="EmptyContent"><p class="empty">No posts.</p></template>
+            <template slot="Footer"><div class="feed-footer">You're all caught up.</div></template>
+        </PostList>
+    </div>
+    @if (Page) {
+        <p class="after-list">Content after the list: the page goes on.</p>
+    }
+</div>

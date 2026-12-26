@@ -1,0 +1,40 @@
+<Project Sdk="NetWasm.Sdk">
+  <!-- The examples site (https://ahazelwood.github.io/NetWasm.UI.Contrib.Virtualization/): one page per way to use the
+       package, each showing its live demo next to the demo's real source files. Laid out like NetWasm.UI's own site. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <NetWasmGarbageCollector>NetWasm</NetWasmGarbageCollector>
+    <NetWasmTypeNames>false</NetWasmTypeNames>
+    <RootNamespace>Examples</RootNamespace>
+    <AssemblyName>Examples</AssemblyName>
+    <!-- Without it a bound <select> gets its value before its options have theirs, and shows none of them. -->
+    <NetWasmUIModelBinding>true</NetWasmUIModelBinding>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NwUi" Version="$(NwUiVersion)" />
+    <PackageReference Include="NwUi.Browser" Version="$(NwUiVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <NetWasmJavaScriptModule Include="site.interop.mjs" Module="site.interop" />
+    <Content Include="index.html;app.mjs;timing.mjs;site.css;demos.css;favicon.svg" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Each example page fetches and shows the real source of its demo. -->
+    <Content Include="Demos\*.nwui;Demos\*.cs" Link="source\%(Filename)%(Extension).txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- SiteInfo follows Directory.Build.props: the package version, and whether nuget.org has it yet. -->
+  <Target Name="WriteSiteInfo" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <SiteInfoFile>$(IntermediateOutputPath)SiteInfo.g.cs</SiteInfoFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(SiteInfoFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="namespace Examples%3B internal static class SiteInfo { public const string Version = &quot;$(VersionPrefix)&quot;%3B public static readonly bool OnNuGet = $(OnNuGet)%3B }" />
+    <ItemGroup>
+      <Compile Include="$(SiteInfoFile)" />
+      <FileWrites Include="$(SiteInfoFile)" />
+    </ItemGroup>
+  </Target>
+
+  <Import Project="..\VirtualizationReference.props" />
+</Project>

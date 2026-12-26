@@ -1,0 +1,38 @@
+@using NetWasm.UI.Contrib
+@using MailList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.IMail>
+<div class="page">
+    <div class="controls">
+        <div class="bar">
+            <label class="field">Mails are
+                <select data-kind="" @bind="kind">
+                    <option value="reactive">reactive (their properties are signals)</option>
+                    <option value="plain">plain records (a change makes a new list)</option>
+                </select>
+            </label>
+            <button type="button" @onclick="MarkAllRead">Mark all read</button>
+            <button type="button" @onclick="NewMail">New mail</button>
+            <button type="button" @onclick="LoadOlder">Load 50 older</button>
+            <label class="check"><input type="checkbox" @bind="arriving" /> Mail keeps arriving</label>
+        </div>
+        <div class="bar">
+            <HoldPicker Value="@hold" @onpick="HoldAt" />
+            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+            <button type="button" class="primary" @onclick="Jump">Go</button>
+        </div>
+        <output id="hud">@Hud()</output>
+        <output id="cost">@cost</output>
+    </div>
+    <div class="row" style="height:65vh">
+        <MailList @ref="list" class="feed inbox indexed"
+                  Items="@ReadMails"
+                  Key="@(m => m.Id)"
+                  DefaultSize="@(90)"
+                  Label="Inbox"
+                  OnRangeChanged="@(w => range.Value = w)">
+            <template slot="Row" context="mail">
+                <MailRow Mail="@mail" FocusOn="@focusOn" @ondrawn="() => drawn++" @onflag="() => Star(mail)" @onread="() => Read(mail)" @onarchive="() => Archive(mail)" />
+            </template>
+            <template slot="EmptyContent"><p class="empty">No mail.</p></template>
+        </MailList>
+    </div>
+</div>

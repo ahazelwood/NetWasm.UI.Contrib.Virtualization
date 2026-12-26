@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Take pictures of the examples site at four window widths
+        type: boolean
+        default: false
   workflow_call:
   schedule:
     # Weekly, so a new NwUi release is checked even when nothing is pushed here.
@@ -57,13 +62,17 @@ jobs:
           dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -p:Version=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -o "$RUNNER_TEMP/samples-feed"
           echo "SAMPLE_ARGS=-c Release -p:NetWasmOptimization=Oz -p:VirtualizationPackageVersion=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -p:RestoreAdditionalProjectSources=$RUNNER_TEMP/samples-feed" >> "$GITHUB_ENV"
 
-      - name: Publish the example app
-        run: dotnet publish samples/VirtualFeed $SAMPLE_ARGS -o "$RUNNER_TEMP/VirtualFeed"
+      - name: Publish the examples site, prepared for GitHub Pages
+        run: |
+          dotnet publish samples/Examples $SAMPLE_ARGS -o "$RUNNER_TEMP/examples"
+          # Served from https://<owner>.github.io/<repository>/
+          node tools/pages.mjs "$RUNNER_TEMP/examples" "/${GITHUB_REPOSITORY#*/}/"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: sample
-          path: ${{ runner.temp }}/VirtualFeed
+          name: examples
+          path: ${{ runner.temp }}/examples
+          include-hidden-files: true
 
       - name: What each part adds to an app
         run: |
@@ -106,31 +115,59 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: sample
-          path: sample
+          name: examples
+          path: examples
 
       - name: Install Playwright and axe
         working-directory: tests/e2e
         run: npm install && npx playwright install --with-deps ${{ matrix.browser }}
 
       - name: Browser test (${{ matrix.browser }})
-        run: node tests/e2e/feed-e2e.mjs sample ${{ matrix.browser }}
+        run: node tests/e2e/examples-e2e.mjs examples ${{ matrix.browser }}
+
+  screenshots:
+    if: github.event_name == 'workflow_dispatch' && inputs.screenshots
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: examples
+          path: examples
+
+      - name: Install Playwright
+        working-directory: tests/e2e
+        run: npm install && npx playwright install --with-deps chromium
+
+      - run: node tests/e2e/screenshots.mjs examples pictures https://ahazelwood.github.io/NetWasm.UI.Contrib.RawHtml/ comments
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: pictures
+          retention-days: 7
 
   site:
-    # The example app as a GitHub Pages artifact; pages.yml and release.yml deploy it.
+    # The examples site as a GitHub Pages artifact: exactly what was tested. pages.yml and release.yml deploy it.
     needs: browsers
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-
       - uses: actions/download-artifact@v8
         with:
-          name: sample
-          path: sample
-
-      - run: node tools/pages.mjs sample /NetWasm.UI.Contrib.Virtualization/
+          name: examples
+          path: examples
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: sample
+          path: examples
+          # Dotfiles are left out by default: keep .nojekyll.
+          include-hidden-files: true
+          retention-days: 7

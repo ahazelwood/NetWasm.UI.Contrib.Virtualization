@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- "/" for local development; tools/pages.mjs rewrites it for GitHub Pages. Every URL below is relative to it. -->
+  <base href="/" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- The CSP NetWasm.UI recommends: the package needs nothing added to it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; require-trusted-types-for 'script'; trusted-types nwui" />
+  <title>NwUi.Contrib.Virtualization – virtual lists, grids and masonry for NetWasm.UI</title>
+  <meta name="description" content="Examples for NwUi.Contrib.Virtualization: lists, grids and masonry in NetWasm.UI apps that render only what is in view, and hold still. Each page shows a live demo next to its source." />
+  <meta name="theme-color" content="#0b0b14" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="site.css" />
+  <link rel="stylesheet" href="demos.css" />
+  <link rel="modulepreload" href="app.mjs" />
+</head>
+<body>
+  <div class="boot" aria-hidden="true">
+    <div class="boot-mark">N</div>
+    <p>Loading C#…</p>
+  </div>
+  <noscript><p class="noscript">These examples are a NetWasm.UI app: C# compiled to WebAssembly. Enable JavaScript to see them, or read the <a href="https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization">README on GitHub</a>.</p></noscript>
+  <div id="app"></div>
+  <script type="module" src="timing.mjs"></script>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

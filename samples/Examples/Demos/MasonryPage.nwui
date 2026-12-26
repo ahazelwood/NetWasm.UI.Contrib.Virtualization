@@ -1,0 +1,35 @@
+@using NetWasm.UI.Contrib
+@using PinBoard = NetWasm.UI.Contrib.VirtualMasonry<Examples.Demos.Pin>
+<div class="page">
+    <div class="controls">
+        <div class="bar">
+            <label class="field">Batch <input class="num" inputmode="numeric" @bind="batch" /></label>
+            <div class="seg">
+                <button type="button" @onclick="() => Add(true)">Prepend</button>
+                <button type="button" @onclick="() => Add(false)">Append</button>
+            </div>
+            <HoldPicker Value="@hold" @onpick="HoldAt" />
+            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+            <button type="button" class="primary" @onclick="Jump">Go</button>
+            <label class="field">Width
+                <select @bind="width">
+                    <option value="100%">100%</option>
+                    <option value="40rem">40rem</option>
+                    <option value="24rem">24rem</option>
+                </select>
+            </label>
+        </div>
+        <output id="hud">@Hud()</output>
+    </div>
+    <div class="row" style="width:@width;height:70vh">
+        <PinBoard @ref="list" class="feed masonry-list indexed"
+                  Items="@(() => pins.Value)"
+                  Key="@(p => p.Id)"
+                  MinLaneWidth="@(140)"
+                  Gap="@(10)"
+                  EstimatedSize="@(p => p.PictureHeight + 80)"
+                  Label="Pins">
+            <template slot="Item" context="pin"><PinTile Pin="@pin" /></template>
+        </PinBoard>
+    </div>
+</div>

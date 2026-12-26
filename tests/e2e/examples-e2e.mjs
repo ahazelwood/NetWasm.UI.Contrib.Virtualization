@@ -1,0 +1,649 @@
+// The examples site in one browser, served as GitHub Pages does: every demo renders and scrolls, what is on screen stays where it is while items come
+// and go (all layouts, after a jump and without one), keys, focus, right-to-left, narrow windows, and axe. Most of the
+// time is waiting for a list to settle, so the parts run three at a time, each on a page of its own.
+//   node tests/e2e/examples-e2e.mjs [<playwright package folder>] <published app> <chromium|firefox|webkit> [<axe.min.js>] [--start-only] [--only=<text>]
+// --start-only stops after checking that the app starts. --only runs the parts whose name has that text, one at a time.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { check, finish } from "./check.mjs";
+import { serve, openDemo as open, openOverview, showsDemo, examples, playwright } from "./site.mjs";
+
+const startOnly = process.argv.includes("--start-only");
+const only = process.argv.find(a => a.startsWith("--only="))?.slice("--only=".length);
+const args = process.argv.slice(2).filter(a => !a.startsWith("--"));
+const at = args.findIndex(a => ["chromium", "firefox", "webkit"].includes(a));
+if (at < 1) throw new Error("usage: examples-e2e.mjs [<playwright folder>] <published app> <browser> [<axe.min.js>]");
+const [app, name] = [args[at - 1], args[at]];
+const pw = await playwright(at > 1 ? args[0] : undefined);
+const axe = readFileSync(args[at + 1] ?? createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+const openDemo = (page, demo) => open(page, app, demo);
+const browser = await pw[name].launch();
+const errors = [];
+
+// How far, in pixels, an item may end from where it was: a browser rounds scroll positions to device pixels.
+const slack = 1.5;
+
+async function newPage(options = {}, width = 1440, height = 1000) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  // Not an error: WebKit says so when rows that came into view while others were measured wait for the next frame.
+  const report = text => { if (!/ResizeObserver loop completed|404|Failed to load resource/.test(text)) errors.push(text); };
+  page.on("pageerror", e => report(String(e)));
+  page.on("console", m => { if (m.type() === "error") report(m.text()); });
+  await page.addInitScript(() => {
+    const scroller = () => document.querySelector("[data-virtual-list], [data-virtual-masonry]");
+    // By display: flex-direction is "row" on every element that isn't a flex box, too.
+    const horizontal = s => getComputedStyle(s).display === "flex" && s.hasAttribute("data-virtual-list");
+    const inPage = s => getComputedStyle(s).overflowY === "visible";
+    const items = s => [...s.querySelectorAll("article[data-index], tr[data-index]")].filter(e => !e.style.clipPath);
+    const id = e => /#\d+/.exec(e.textContent)?.[0] ?? e.textContent;
+    // Where an item is from the view's start, in the direction the list scrolls.
+    const place = e => {
+      const s = scroller(), r = e.getBoundingClientRect();
+      if (inPage(s)) return r.top;
+      const v = s.getBoundingClientRect();
+      if (!horizontal(s)) return r.top - v.top;
+      return getComputedStyle(s).direction === "rtl" ? v.right - r.right : r.left - v.left;
+    };
+    const size = e => { const r = e.getBoundingClientRect(); return horizontal(scroller()) ? r.width : r.height; };
+    let watched = [], worst, watching = false, lost = null;
+    const find = w => w.element.isConnected ? w.element : items(scroller()).find(e => id(e) === w.id);
+    // How far the item is from where it was: of several, the one that moved most. Null when one is no longer rendered.
+    const off = () => {
+      let most = 0;
+      for (const w of watched) {
+        const e = find(w);
+        if (!e) return null;
+        const by = place(e) - w.was;
+        if (Math.abs(by) > Math.abs(most)) most = by;
+      }
+      return most;
+    };
+    const focusShows = () => {
+      const e = document.activeElement?.closest("article");
+      if (!e) return true;
+      const s = scroller(), r = e.getBoundingClientRect();
+      const v = inPage(s) ? { top: 0, bottom: innerHeight } : s.getBoundingClientRect();
+      return r.bottom > v.top && r.top < v.bottom;
+    };
+    globalThis.t = {
+      scroller, place, items, id, focusShows,
+      // From now on, notes each painted frame in which the article that has focus is out of view.
+      followFocus() { this.mark(); lost = []; },
+      lostFocus() { const all = lost; lost = null; return all; },
+      // The item being read: across the view's start. In a masonry every tile on screen: its lanes stay level.
+      mark() {
+        const s = scroller();
+        const shown = items(s).filter(e => place(e) + size(e) > 1);
+        const read = s.hasAttribute("data-virtual-masonry")
+          ? shown.filter(e => place(e) < s.clientHeight)
+          : [shown.reduce((a, b) => place(b) < place(a) - 1 ? b : a)];
+        watched = read.map(element => ({ element, id: id(element), was: place(element) }));
+        worst = 0;
+        if (!watching) {
+          watching = true;
+          // What is painted, which is what a user sees: before that, rows just added are at their real sizes and the
+          // list hasn't been told them yet (a resize observer tells it, between layout and paint). So this is read by a
+          // resize observer made after the list's, which runs after it, in every frame: its element changes size in
+          // each. A task posted from the frame can run late, when a click has already changed the page again. The
+          // element is deeper than any row, as rows are only measured again in a frame when they are deeper than all
+          // that was.
+          let probe = document.body;
+          for (let depth = 0; depth < 40; depth++) probe = probe.appendChild(document.createElement("div"));
+          probe.style.cssText = "position:fixed;top:0;left:0;height:0;width:1px";
+          new ResizeObserver(() => {
+            worst = Math.max(worst, Math.abs(off() ?? 0));
+            if (lost && !focusShows()) lost.push(document.activeElement.closest("article").dataset.index);
+          }).observe(probe);
+          const frame = () => {
+            probe.style.width = probe.style.width === "1px" ? "2px" : "1px";
+            requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        }
+        return watched[0].id;
+      },
+      moved() { const by = off(); return by === null ? null : { by, worst }; },
+      position() {
+        const s = scroller();
+        return inPage(s) ? scrollY : horizontal(s) ? s.scrollLeft : s.scrollTop;
+      },
+      toEnd() {
+        const s = scroller();
+        return inPage(s) ? s.getBoundingClientRect().bottom - innerHeight
+          : horizontal(s) ? s.scrollWidth - s.clientWidth - Math.abs(s.scrollLeft) : s.scrollHeight - s.clientHeight - s.scrollTop;
+      },
+    };
+  });
+  await serve(page, app, options);
+  return page;
+}
+
+// Until the list has stopped moving and growing: the same for 0.6 s (pictures arrive for up to 1.3 s after a card
+// renders, so their wait comes first), and never more than 8 s.
+async function settle(page, first = 1300) {
+  await page.waitForTimeout(first);
+  let last = "", same = 0;
+  for (let i = 0; i < 65 && same < 6; i++) {
+    const now = await page.evaluate(() => {
+      const s = t.scroller();
+      return [t.position(), s.scrollHeight, s.scrollWidth, s.querySelectorAll("*").length].join();
+    });
+    same = now === last ? same + 1 : 0;
+    last = now;
+    await page.waitForTimeout(100);
+  }
+}
+
+const button = (page, text) => page.locator("main").getByRole("button", { name: text, exact: true });
+
+async function wheel(page, down, right = 0) {
+  const box = await page.evaluate(() => {
+    const r = t.scroller().getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: Math.min(innerHeight - 60, Math.max(r.top + 40, (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2)) };
+  });
+  await page.mouse.move(box.x, box.y);
+  for (let i = 0; i < 5; i++) {
+    await page.mouse.wheel(right / 5, down / 5);
+    await page.waitForTimeout(40);
+  }
+}
+
+async function stays(page, what, action) {
+  await action();
+  await settle(page);
+  const moved = await page.evaluate(() => t.moved());
+  check(`${name}: ${what}`, moved !== null && Math.abs(moved.by) <= slack,
+    moved ? `moved ${moved.by.toFixed(1)}px (at worst ${moved.worst.toFixed(1)}px)` : "the item is no longer rendered");
+  return moved;
+}
+
+// ---- What is on screen stays, in every layout
+
+const layouts = [
+  { demo: "Feed", add: ["Prepend", "Append"], jump: true },
+  { demo: "Page feed", add: ["Prepend", "Append"], jump: true },
+  { demo: "Table", add: ["Prepend 10", "Append 10"], jumpButton: "Row 50,000" },
+  { demo: "Inbox", add: ["New mail", "Load 50 older"], jump: true },
+  { demo: "Grid", add: ["Prepend", "Append"], jump: true },
+  { demo: "Masonry", add: ["Prepend", "Append"], jump: true },
+  { demo: "Carousel", add: ["Prepend", "Append"], jump: true, sideways: true },
+  { demo: "Contacts", add: ["Prepend", "Append"], jumpButton: "M" },
+];
+
+async function holdsStill(page, { demo, add: [prepend, append], jump, jumpButton, sideways }, rtl = "") {
+  const label = demo + rtl;
+  await openDemo(page, demo);
+  await wheel(page, sideways ? 0 : 3000, sideways ? (rtl ? -3000 : 3000) : 0);
+  await settle(page);
+  check(`${name}: ${label} scrolls with the wheel`, Math.abs(await page.evaluate(() => t.position())) > 500);
+
+  await page.evaluate(() => t.mark());
+  let worst = 0;
+  for (const [i, text] of [append, append, append, prepend, prepend].entries()) {
+    const moved = await stays(page, `${label}: ${text} (${i + 1} of 5 after scrolling) keeps the item read in place`, () => button(page, text).click());
+    worst = Math.max(worst, moved?.worst ?? 0);
+  }
+
+  await button(page, jumpButton ?? "Go").first().click();
+  await settle(page);
+  await page.evaluate(() => t.mark());
+  for (const [i, text] of [append, append, prepend].entries()) {
+    const moved = await stays(page, `${label}: ${text} (${i + 1} of 3 after a jump) keeps the item read in place`, () => button(page, text).click());
+    worst = Math.max(worst, moved?.worst ?? 0);
+  }
+
+  // Not only at the end: no frame in between may show it elsewhere.
+  check(`${name}: ${label}: it never moved in between either`, worst <= 2, `${worst.toFixed(1)}px in some frame`);
+}
+
+async function edges(page, { demo, add: [prepend, append], sideways }) {
+  // At the very top, reading there: what is there stays, and the new items are above it.
+  await openDemo(page, demo);
+  await settle(page);
+  await page.evaluate(() => t.mark());
+  await stays(page, `${demo}: ${prepend} at the very start keeps the first item in place`, () => button(page, prepend).click());
+
+  // Held at the start, picked in the middle of the list: the view goes there at once, and the new items come into view.
+  await openDemo(page, demo);
+  await wheel(page, sideways ? 0 : 3000, sideways ? 3000 : 0);
+  await settle(page);
+  await page.locator("main [data-hold]").selectOption("Start");
+  const firstShows = () => page.waitForFunction(() => {
+    const first = t.items(t.scroller()).find(e => Number(e.dataset.index) <= 1);
+    const covered = document.querySelector(".controls.sticky")?.getBoundingClientRect().bottom ?? 0;
+    return first && t.place(first) > covered - 2 && t.place(first) < covered + innerHeight / 2;
+  }, null, { timeout: 1000 }).then(() => true, () => false);
+  check(`${name}: ${demo}: picking the start goes there at once`, await firstShows());
+  await settle(page);
+  check(`${name}: ${demo}: and stays there`, await firstShows());
+  const before = await page.evaluate(() => t.position());
+  await button(page, prepend).click();
+  await settle(page);
+  const after = await page.evaluate(() => t.position());
+  check(`${name}: ${demo}: held at the start, ${prepend} shows the new items`, Math.abs(after - before) <= slack && await firstShows(), `${before} to ${after}`);
+
+  // Held at the end, picked in the middle again.
+  await wheel(page, sideways ? 0 : 3000, sideways ? 3000 : 0);
+  await settle(page);
+  await page.locator("main [data-hold]").selectOption("End");
+  const atEnd = () => page.waitForFunction(() => Math.abs(t.toEnd()) <= 2, null, { timeout: 1000 }).then(() => true, () => false);
+  check(`${name}: ${demo}: picking the end goes there at once`, await atEnd());
+  await settle(page);
+  check(`${name}: ${demo}: and stays there too`, await atEnd(), `${(await page.evaluate(() => t.toEnd())).toFixed(1)}px from it`);
+  for (const time of ["", " again"]) {
+    await button(page, append).click();
+    await settle(page);
+    const left = await page.evaluate(() => t.toEnd());
+    check(`${name}: ${demo}: held at the end, ${append}${time} stays at the end`, Math.abs(left) <= 2, `${left.toFixed(1)}px from it`);
+  }
+}
+
+// After items came in at both ends, "Go" takes the index an item has now, which the item also shows.
+async function goes(page, { demo, add: [prepend, append], sideways }) {
+  await openDemo(page, demo);
+  await settle(page);
+  for (const index of [1200, 7, 3001, 1]) {
+    await button(page, append).click();
+    await button(page, prepend).click();
+    await page.getByLabel("Go to index").fill(String(index));
+    await button(page, "Go").click();
+    await settle(page);
+    const at = await page.evaluate(([i, sideways]) => {
+      const covered = document.querySelector(".controls.sticky")?.getBoundingClientRect().bottom ?? 0;
+      const e = t.items(t.scroller()).find(e => e.dataset.index === String(i));
+      if (!e) return null;
+      // The carousel puts the card in the middle, or as near to it as its left end allows; the others put the item first.
+      const s = t.scroller(), middle = s.clientWidth / 2 - e.offsetWidth / 2, place = t.place(e);
+      const wanted = !sideways ? covered : s.scrollLeft === 0 ? Math.min(place, middle) : middle;
+      return { from: place - wanted, shows: getComputedStyle(e, "::after").content };
+    }, [index, sideways]);
+    check(`${name}: ${demo}: after items were added at both ends, Go to index ${index} shows that item ${sideways ? "in the middle" : "first"}`,
+      at !== null && at.from > -3 && at.from < 30, at ? `${at.from.toFixed(1)}px from there` : "it isn't rendered");
+    check(`${name}: ${demo}: and the item says its index`, at !== null && at.shows.includes("index"), at?.shows);
+  }
+}
+
+// The parts: independent of each other, so one that throws is one failed check and the others still report.
+const jobs = [];
+const job = (label, run, options) => { if (!only || label.includes(only)) jobs.push({ label, run, options }); };
+for (const layout of layouts) {
+  job(`${layout.demo}: what is on screen stays`, page => holdsStill(page, layout));
+  job(`${layout.demo}: at the edges`, page => edges(page, layout));
+  if (layout.jump) job(`${layout.demo}: goes to an index`, page => goes(page, layout));
+}
+
+job("The frame check itself: one wrong frame is seen", async page => {
+  await openDemo(page, "Feed");
+  await settle(page);
+  await page.evaluate(() => t.mark());
+  await page.waitForTimeout(200);
+  const before = (await page.evaluate(() => t.moved())).worst;
+  await page.evaluate(() => new Promise(done => {
+    const row = t.items(t.scroller()).find(e => t.place(e) + e.offsetHeight > 1);
+    requestAnimationFrame(() => {
+      row.style.translate = "0 30px";
+      requestAnimationFrame(() => { row.style.translate = ""; requestAnimationFrame(done); });
+    });
+  }));
+  const after = (await page.evaluate(() => t.moved())).worst;
+  check(`${name}: the frame check sees an item that is off for one frame`, before < 1 && Math.abs(after - 30) < 1, `${before}, then ${after}`);
+});
+
+// ---- The other demos
+
+job("Paged data", async page => {
+  await openDemo(page, "Paged data");
+  const hud = await page.locator("#hud").textContent();
+  check("Paged data: the demo opens with its first page, not on failures", / 0 failed /.test(hud), hud);
+  await page.locator("main select").nth(1).selectOption("0");
+  await button(page, "Go").click();
+  await page.waitForFunction(() => t.items(t.scroller()).some(e => e.dataset.index === "50000" && /#\d+/.test(e.textContent)), null, { timeout: 10000 });
+  await settle(page);
+  await page.evaluate(() => t.mark());
+  await stays(page, "Paged data: Refresh after rows were added at the top finds the row read again", () =>
+    button(page, "Server adds 5 at the top + Refresh").click());
+});
+
+// What the demo is there to show: a reactive mail changes on its own, a plain one takes a new list and a new row; and
+// with either the focus and the place stay.
+job("Inbox: changes", async page => {
+  await openDemo(page, "Inbox");
+  await page.getByLabel("Go to index").fill("300");
+  await button(page, "Go").click();
+  await settle(page);
+  const row = index => page.locator(`article[data-index="${index}"]`);
+  const focus = () => page.evaluate(() => [document.activeElement.closest("article")?.dataset.index, document.activeElement.textContent.trim()].join(" "));
+  for (const [kind, redrawn, read] of [["reactive", 0, "no"], ["plain", 1, "yes"]]) {
+    await page.locator("[data-kind]").selectOption(kind);
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: choosing the kind keeps the place`, await row(300).isVisible());
+    await page.evaluate(() => t.mark());
+    const cost = () => page.locator("#cost").textContent();
+
+    await row(302).getByRole("button", { name: "Star" }).focus();
+    await page.keyboard.press("Enter");
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: a star redraws ${redrawn} rows`, await cost() === `Star: rows redrawn: ${redrawn} · list read again: ${read}`, await cost());
+    check(`${name}: Inbox: ${kind}: and shows`, await row(302).locator(".star").getAttribute("aria-pressed") === "true");
+    check(`${name}: Inbox: ${kind}: and keeps the focus`, await focus() === "302 ★", await focus());
+
+    const was = await row(303).locator(".new").count();
+    await row(303).getByRole("button", { name: /^Mark/ }).focus();
+    await page.keyboard.press("Enter");
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: reading a mail redraws ${redrawn} rows`, (await cost()).startsWith(`Read: rows redrawn: ${redrawn} `), await cost());
+    check(`${name}: Inbox: ${kind}: and shows`, await row(303).locator(".new").count() === 1 - was);
+    check(`${name}: Inbox: ${kind}: and keeps the focus`, (await focus()).startsWith("303 Mark"), await focus());
+
+    const next = await row(304).locator(".mail-text div").textContent();
+    await row(303).getByRole("button", { name: "Archive" }).focus();
+    await page.keyboard.press("Enter");
+    await settle(page);
+    check(`${name}: Inbox: ${kind}: archiving goes on to the next mail`, await focus() === "303 Archive" && await row(303).locator(".mail-text div").textContent() === next, await focus());
+    check(`${name}: Inbox: ${kind}: nothing above it moved`, (await page.evaluate(() => t.moved())).worst < 1);
+    // Back to where the next kind starts.
+    await row(302).getByRole("button", { name: "Star" }).click();
+  }
+});
+
+job("Infinite", async page => {
+  await openDemo(page, "Infinite");
+  const posts = () => page.locator("#hud").textContent().then(s => Number(/^(\d+) of/.exec(s)[1]));
+  await button(page, "To the end").click();
+  await page.waitForFunction(() => parseInt(document.querySelector("#hud").textContent) > 30, null, { timeout: 8000 });
+  await page.locator("main input[type=checkbox]").check();
+  await button(page, "To the end").click();
+  await page.waitForSelector("[data-load-error]", { timeout: 15000 });
+  const failedAt = await posts();
+  await page.locator("main input[type=checkbox]").uncheck();
+  await page.locator("[data-load-error] button").click();
+  await page.waitForFunction(n => parseInt(document.querySelector("#hud").textContent) > n, failedAt, { timeout: 8000 });
+  check(`${name}: Infinite: loads more, stops at a failing server, and Retry goes on`, await posts() > failedAt);
+});
+
+job("Chat", async page => {
+  await openDemo(page, "Chat");
+  await settle(page);
+  check(`${name}: Chat opens at the latest message`, Math.abs(await page.evaluate(() => t.toEnd())) <= 2);
+  await button(page, "3 arrive now").click();
+  await settle(page);
+  check(`${name}: Chat follows new messages`, Math.abs(await page.evaluate(() => t.toEnd())) <= 2);
+  await wheel(page, -1500);
+  await settle(page);
+  await page.evaluate(() => t.mark());
+  await stays(page, "Chat: messages arriving while reading back leave the view alone", () => button(page, "3 arrive now").click());
+  await page.evaluate(() => { const s = t.scroller(); s.dispatchEvent(new WheelEvent("wheel")); s.scrollTop = 0; });
+  await settle(page);
+  await page.evaluate(() => t.mark());
+  await stays(page, "Chat: older messages loaded above leave the view alone", () => button(page, "Load 50 older messages").click());
+});
+
+// ---- Keys and focus
+
+const focused = page => page.evaluate(() => {
+  const e = document.activeElement?.closest("article");
+  if (!e) return null;
+  return { id: t.id(e), index: Number(e.dataset.index), inView: t.focusShows() };
+});
+// A row that isn't rendered yet takes focus once it is: waits for that, 3 s at most; the check after it decides.
+const focusReaches = (page, index) =>
+  page.waitForFunction(i => document.activeElement?.closest("article")?.dataset.index === String(i), index, { timeout: 3000 }).catch(() => {});
+for (const demo of ["Feed", "Page feed", "Grid", "Masonry", "Contacts"]) job(`${demo}: keys and focus`, async page => {
+  await openDemo(page, demo);
+  await settle(page);
+  await page.evaluate(() => t.items(t.scroller())[0].focus());
+  const from = (await focused(page)).index;
+  await page.evaluate(() => t.followFocus());
+  for (let i = 0; i < 12; i++) await page.keyboard.press("PageDown");
+  await focusReaches(page, from + 12);
+
+  // The pictures of the articles above arrive after it has focus: it is still in view then, and in every frame on the way.
+  await settle(page);
+  const lost = await page.evaluate(() => t.lostFocus());
+  check(`${name}: ${demo}: Page Down never paints the focused article out of view`, lost.length === 0, JSON.stringify(lost));
+  let now = await focused(page);
+  check(`${name}: ${demo}: Page Down moves to the next article each time, in view`, now?.index === from + 12 && now.inView, JSON.stringify(now));
+  await page.keyboard.press("PageUp");
+  await focusReaches(page, from + 11);
+  now = await focused(page);
+  check(`${name}: ${demo}: Page Up goes back`, now?.index === from + 11 && now.inView, JSON.stringify(now));
+
+  // Added without a click, which would take the focus.
+  await settle(page);
+  await page.evaluate(() => { t.mark(); [...document.querySelectorAll("main button")].find(b => b.textContent === "Prepend").click(); });
+  await settle(page);
+  const later = await focused(page);
+  check(`${name}: ${demo}: Prepend leaves focus on the same article`, later?.id === now.id && later.index > now.index, JSON.stringify([now, later]));
+  const moved = await page.evaluate(() => t.moved());
+  check(`${name}: ${demo}: and the view where it was`, moved && Math.abs(moved.by) <= slack, JSON.stringify(moved));
+});
+
+// ---- Accessibility and narrow windows
+
+async function audit(p, label) {
+  // evaluate isn't subject to the page's CSP, so the app keeps its strict one.
+  await p.evaluate(axe);
+  const found = await p.evaluate(() => globalThis.axe.run(document, { resultTypes: ["violations"] })
+    .then(r => r.violations.map(v => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(", ")}`)));
+  check(`${name}: ${label}: no accessibility violations`, found.length === 0, found.join("; "));
+}
+const all = Object.keys(examples);
+const tooWide = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+for (const demo of all) {
+  job(`${demo}: accessibility`, async page => {
+    await openDemo(page, demo);
+    const blank = await page.evaluate(() => [...document.querySelectorAll("select")].filter(s => s.selectedIndex < 0).length);
+    check(`${name}: ${demo}: every drop-down shows what is chosen`, blank === 0, `${blank} blank`);
+    await sources(page);
+    await settle(page, 1500);
+    await audit(page, demo);
+  });
+}
+for (const [width, height] of [[1920, 1080], [1500, 900], [1100, 800], [820, 1000], [375, 760], [320, 640]]) job(`at ${width}px`, async page => {
+  await page.setViewportSize({ width, height });
+  await openOverview(page, app);
+  check(`${name}: the overview at ${width}px: the page doesn't scroll sideways`, await tooWide(page) <= 0, `${await tooWide(page)}px too wide`);
+  await audit(page, `the overview at ${width}px`);
+  for (const demo of all) {
+    await openDemo(page, demo);
+    await sources(page);
+    await page.waitForTimeout(200);
+    const over = await tooWide(page);
+    check(`${name}: ${demo} at ${width}px: the page doesn't scroll sideways`, over <= 0, `${over}px too wide`);
+    const list = await page.evaluate(() => { const r = t.scroller().getBoundingClientRect(); return { width: r.width, left: r.left, right: innerWidth - r.right }; });
+    check(`${name}: ${demo} at ${width}px: the list has room and is whole`, list.width >= Math.min(270, width * .75) && list.left >= 0 && list.right >= 0, JSON.stringify(list));
+  }
+});
+
+// ---- The site around the demos
+
+// Until every source block has its file.
+const sources = page => page.waitForFunction(() => {
+  const views = document.querySelectorAll(".sources .source-view");
+  return views.length > 2 && [...views].every(v => v.querySelector("pre"));
+}, null, { timeout: 10000 });
+
+job("example picker", async page => {
+  await openOverview(page, app);
+  for (const width of [1920, 1440, 1100, 875, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    const cut = await page.evaluate(names => {
+      const links = [...document.querySelectorAll(".examples-nav nav a")];
+      const lost = names.filter(n => !links.some(l => { const r = l.getBoundingClientRect(); return l.textContent === n && r.width > 0 && r.left >= 0 && r.right <= innerWidth; }));
+      return lost.join();
+    }, ["Overview", ...all]);
+    check(`${name}: at ${width}px every example can be picked`, cut === "", `not: ${cut}`);
+  }
+  check(`${name}: the overview has a card for each`, await page.locator(".example-card").count() === all.length);
+});
+
+// From page to page inside the app, as opposed to openDemo, which loads each from its address.
+job("navigation", async page => {
+  const link = demo => page.locator(".examples-nav").getByRole("link", { name: demo, exact: true });
+  await openOverview(page, app);
+  let loads = 0;
+  page.on("load", () => loads++);
+  for (const demo of all) {
+    await link(demo).click();
+    await showsDemo(page, demo);
+    const now = await page.evaluate(() => ({ title: document.title, heading: document.querySelector("h1").textContent, focus: document.activeElement.tagName,
+      current: document.querySelector(".examples-nav .active")?.textContent, top: scrollY }));
+    check(`${name}: ${demo}: a click opens it at its top, named in the title, with the focus on its heading`,
+      now.title.startsWith(demo) && now.heading === demo && now.focus === "H1" && now.current === demo && now.top === 0, JSON.stringify(now));
+  }
+  await page.goBack();
+  await showsDemo(page, all.at(-2));
+  check(`${name}: back opens the one before, and the app never loaded again`, loads === 0, `${loads} loads`);
+
+  // The feed opens where it was left.
+  await link("Feed").click();
+  await showsDemo(page, "Feed");
+  await wheel(page, 3000);
+  await settle(page);
+  const left = await page.evaluate(() => t.mark());
+  await link("Grid").click();
+  await showsDemo(page, "Grid");
+  await link("Feed").click();
+  await showsDemo(page, "Feed");
+  await settle(page);
+  check(`${name}: Feed: it opens where it was left`, await page.evaluate(() => t.mark()) === left);
+
+  // From the keyboard, past the sidebar.
+  await page.reload();
+  await showsDemo(page, "Feed");
+  await page.keyboard.press("Tab");
+  if (name === "webkit") await page.locator(".skip").focus(); // Safari's Tab goes to buttons only when the user asks for it.
+  check(`${name}: the first Tab offers to skip to the example`, await page.evaluate(() => document.activeElement.className === "skip" && document.activeElement.getBoundingClientRect().top >= 0));
+  await page.keyboard.press("Enter");
+  check(`${name}: and it does`, await page.evaluate(() => document.activeElement.className === "examples-main"));
+});
+
+job("sources", async page => {
+  for (const demo of all) {
+    await openDemo(page, demo);
+    await sources(page);
+    const shown = await page.evaluate(() => [...document.querySelectorAll(".sources .code")].map(c => ({
+      file: c.querySelector(".code-caption").textContent, text: c.querySelector("pre").textContent, tokens: c.querySelectorAll("pre span").length })));
+    check(`${name}: ${demo}: its markup comes first, with the list in it`, shown[0].file.endsWith(".nwui") && /= NetWasm\.UI\.Contrib\.Virtual(List|Grid|Masonry)</.test(shown[0].text), shown[0].file);
+    check(`${name}: ${demo}: every file is shown, highlighted`, shown.length >= 3 && shown.every(s => s.text.length > 200 && s.tokens > 5), shown.map(s => `${s.file} ${s.text.length}`).join());
+  }
+});
+
+job("wide: the source beside the demo", async page => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await openDemo(page, "Feed");
+  await sources(page);
+  const at = await page.evaluate(() => {
+    const box = s => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, height: r.height }; };
+    return { live: box(".live"), sources: box(".sources") };
+  });
+  check(`${name}: at 1600px the source is beside the demo, as tall as it`, at.sources.left >= at.live.right && Math.abs(at.sources.height - at.live.height) < 1, JSON.stringify(at));
+  await audit(page, "Feed at 1600px");
+});
+
+// ---- Right to left
+
+job("Carousel, right to left", async rtl => {
+  await holdsStill(rtl, layouts.find(l => l.demo === "Carousel"), " (right to left)");
+  await openDemo(rtl, "Carousel");
+  const start = await rtl.evaluate(() => {
+    const s = t.scroller().getBoundingClientRect(), r = t.items(t.scroller())[0].getBoundingClientRect();
+    return s.right - r.right;
+  });
+  check(`${name}: right to left, the carousel starts at the right edge`, start >= 0 && start < 20, `${start}px from it`);
+}, { rtl: true });
+// Where a lane of the masonry has a hole in the view (null when none has): more than the gap of 10px between two tiles, or
+// a lane that starts below the view's top or ends above its bottom.
+const hole = page => page.evaluate(() => {
+  const s = t.scroller(), lanes = {};
+  for (const e of t.items(s)) {
+    const top = t.place(e);
+    (lanes[e.dataset.lane] ??= []).push({ index: Number(e.dataset.index), top, bottom: top + e.getBoundingClientRect().height });
+  }
+  if (Object.keys(lanes).length < 2) return "fewer than 2 lanes";
+  for (const [lane, tiles] of Object.entries(lanes)) {
+    let reached = 0;
+    for (const tile of tiles.sort((a, b) => a.top - b.top)) {
+      if (tile.top - reached > 12 && tile.top < s.clientHeight && reached >= 0) return JSON.stringify({ lane, reached, tile });
+      reached = Math.max(reached, tile.bottom);
+    }
+    if (reached < s.clientHeight - 12) return JSON.stringify({ lane, reached, end: s.clientHeight });
+  }
+  return null;
+});
+job("Masonry: 20,000 tiles", async page => {
+  await openDemo(page, "Masonry");
+  await page.getByLabel("Batch").fill("5000");
+  for (let i = 0; i < 3; i++) await button(page, "Append").click();
+  await settle(page);
+
+  // Straight to the middle, as dragging the scrollbar does, then up and down through tiles never seen.
+  await page.evaluate(() => { const s = t.scroller(); s.dispatchEvent(new PointerEvent("pointerdown")); s.scrollTop = s.scrollHeight / 2; });
+  await settle(page);
+  let found = await hole(page);
+  check(`${name}: Masonry: 20,000 tiles: the middle has no hole`, found === null, found ?? "");
+  for (const down of [-1500, -1500, 2500]) {
+    await wheel(page, down);
+    await settle(page);
+    found = await hole(page);
+    check(`${name}: Masonry: 20,000 tiles: nor after scrolling ${down}px from there`, found === null, found ?? "");
+  }
+  await page.getByLabel("Batch").fill("10");
+  await page.evaluate(() => t.mark());
+  await stays(page, "Masonry: 20,000 tiles: Prepend in the middle keeps every tile in place", () => button(page, "Prepend").click());
+
+  // Twice: the pictures there load only once the end is shown, and make it longer.
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => { const s = t.scroller(); s.dispatchEvent(new PointerEvent("pointerdown")); s.scrollTop = s.scrollHeight; });
+    await settle(page);
+  }
+  check(`${name}: Masonry: 20,000 tiles: the end shows the last tile`, await page.evaluate(() => t.items(t.scroller()).some(e => e.dataset.index === "20009")));
+});
+
+job("Masonry, right to left", async rtl => {
+  await holdsStill(rtl, layouts.find(l => l.demo === "Masonry"), " (right to left)");
+  const lanes = await rtl.evaluate(() => {
+    const x = lane => t.scroller().querySelector(`[data-lane="${lane}"]`).getBoundingClientRect().left;
+    return [x(0), x(1)];
+  });
+  check(`${name}: right to left, masonry lanes run from the right`, lanes[0] > lanes[1], lanes.join(", "));
+  await audit(rtl, "Masonry (right to left)");
+}, { rtl: true });
+
+// ---- Run them
+
+// An app that doesn't start would fail every part, each after its full wait: one page finds out first.
+async function starts() {
+  const page = await newPage();
+  try {
+    await openDemo(page, "Feed");
+    check(`${name}: the app starts`, true);
+    return true;
+  } catch (e) {
+    check(`${name}: the app starts`, false, [String(e).split("\n")[0], ...errors.slice(0, 3)].join(" | "));
+    return false;
+  } finally {
+    await page.context().close();
+  }
+}
+
+async function worker() {
+  for (let next = jobs.shift(); next; next = jobs.shift()) {
+    const page = await newPage(next.options);
+    try {
+      await next.run(page);
+    } catch (e) {
+      check(`${name}: ${next.label}: ran to its end`, false, String(e).split("\n")[0]);
+    }
+    await page.context().close();
+  }
+}
+if (await starts() && !startOnly) {
+  if (jobs.length === 0) check(`${name}: a part is named ${only}`, false);
+  await Promise.all(only ? [worker()] : [worker(), worker(), worker()]);
+}
+
+check(`${name}: no errors in the console`, errors.length === 0, errors.slice(0, 5).join(" | "));
+await browser.close();
+finish();

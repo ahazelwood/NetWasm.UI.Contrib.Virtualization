@@ -1,0 +1,32 @@
+@using NetWasm.UI.Contrib
+@using MessageList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.Message>
+<div class="page">
+    <div class="controls">
+        <div class="bar">
+            <label class="check"><input type="checkbox" @bind="incoming" /> Messages keep arriving</label>
+            <button type="button" @onclick="ThreeArrive">3 arrive now</button>
+            @if (!atEnd.Value) {
+                <button type="button" class="latest" @onclick="() => list.ScrollToIndex(list.Count - 1, ScrollAlign.End)">Jump to latest ↓</button>
+            }
+        </div>
+        <output id="hud">@($"{messages.Value.Count} messages · {(atEnd.Value ? "following the latest" : "reading back")}")</output>
+    </div>
+    <div class="row" style="height:65vh">
+        <MessageList @ref="list" class="feed chat"
+                     Items="@(() => messages.Value)"
+                     Key="@(m => m.Id)"
+                     AnchorMode="@VirtualAnchorMode.End"
+                     EstimatedSize="@(m => m.ImageHeight > 0 ? 80 + m.ImageHeight : 64)"
+                     Label="Chat"
+                     OnEdgesChanged="@((_, end) => atEnd.Value = end)">
+            <template slot="Header">
+                <div class="feed-header"><button type="button" @onclick="LoadOlder">Load 50 older messages</button></div>
+            </template>
+            <template slot="Row" context="message"><ChatBubble Message="@message" /></template>
+        </MessageList>
+    </div>
+    <form class="compose" @onsubmit="Send">
+        <input aria-label="Message" placeholder="Write a message" @bind="draft" />
+        <button type="submit">Send</button>
+    </form>
+</div>

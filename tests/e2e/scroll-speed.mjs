@@ -14,7 +14,7 @@ console.log("|---|--:|--:|--:|--:|--:|--:|--:|--:|");
 for (const [demo, items] of [["Feed", 10000], ["Page feed", 10000], ["Table", 100000], ["Grid", 20000], ["Masonry", 5000], ["Masonry", 50000], ["Carousel", 10000], ["Contacts", 5026]]) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await serve(page, args[args.length - 1]);
-  await openDemo(page, demo);
+  await openDemo(page, args[args.length - 1], demo);
   if (items === 50000) {
     // The demo has 5,000: add the rest at the end.
     await page.getByLabel("Batch").fill("5000");
