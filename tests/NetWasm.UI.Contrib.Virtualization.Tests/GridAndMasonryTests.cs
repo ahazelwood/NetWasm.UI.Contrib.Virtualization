@@ -70,6 +70,25 @@ public class GridAndMasonryTests
         Assert.Equal(36, grid.Window.First);
     }
 
+    [Theory]
+    [InlineData(ScrollAlign.Start, 2400, false)]
+    [InlineData(ScrollAlign.End, 2700, true)]
+    public void After_a_jump_to_a_last_line_taller_than_the_view_Start_keeps_its_top_and_End_the_grids_end(
+        ScrollAlign align, double measured, bool atEnd)
+    {
+        var items = Items(100);
+        var grid = Grid(() => items, g => g.AnchorMode = VirtualAnchorMode.End);
+        using var r = TestRenderer.Render(grid);
+        r.SetRect(Scroller(r), new Rect(0, 0, 800, 500));
+        grid.ScrollToIndex(99, align);
+        Assert.Equal(2000, Scroller(r).ScrollTop);
+
+        var line = r.Find("article[data-index=\"99\"]").Parent!.Parent!;
+        r.SetRect(line, new Rect(0, 0, 800, 800));
+        Assert.Equal(measured, Scroller(r).ScrollTop);
+        Assert.Equal(atEnd, grid.Lines!.IsAtEnd);
+    }
+
     [Fact]
     public void Columns_follow_the_width_and_the_item_at_the_top_stays_there()
     {

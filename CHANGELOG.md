@@ -16,4 +16,4 @@ First version, for NetWasm.UI 0.23.0 or later.
 - What is on screen stays still when items are added, removed or resized (`VirtualAnchorMode`).
 - Works with plain items and with reactive ones, whose changes update the page without the list being read again, and with
   lists that change in place and tell their readers.
-- The ARIA feed pattern with its keys, and right-to-left placement.
+- The ARIA feed pattern with its keys, and right-to-left placement, also when the page changes direction while it is open.

@@ -396,6 +396,8 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             throw new ArgumentOutOfRangeException(nameof(index));
         }
 
+        // The page may read the other way since the last jump: an app that changes its language while it is open.
+        ReadDirection();
         aligning = (KeyAt(index), align);
         heldKey = null;
         realigns = 0;
@@ -549,7 +551,7 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             topSpacer = El(spacerTag, Attr("data-spacer", "top"), Attr("aria-hidden", "true"), Style(() => SpacerStyle(topSpace.Value.Px))),
             Groups is { } groups ? groups.Render() : Spread(),
             new For<Entry, object>(() => rows.Value, e => e.Key, RenderRow),
-            El(spacerTag, Attr("data-spacer", "bottom"), Attr("aria-hidden", "true"), Style(() => SpacerStyle(bottomSpace.Value.Px))),
+            bottomSpacer = El(spacerTag, Attr("data-spacer", "bottom"), Attr("aria-hidden", "true"), Style(() => SpacerStyle(bottomSpace.Value.Px))),
         };
 
         Content body = table
@@ -662,11 +664,7 @@ internal sealed class VirtualListCore : Component, INearEndOwner
         {
             OnResize(element, rect =>
             {
-                if (Horizontal)
-                {
-                    ReadDirection(rect);
-                }
-
+                ReadDirection();
                 var size = Horizontal ? rect.Width : rect.Height;
                 if (size > 0 && size != viewport)
                 {
@@ -680,12 +678,7 @@ internal sealed class VirtualListCore : Component, INearEndOwner
         OnMount(() =>
         {
             Paged?.Mount();
-            if (Horizontal)
-            {
-                // Before the first jump: it scrolls the other way in a right-to-left list.
-                ReadDirection(element.GetRect());
-            }
-
+            ReadDirection();
             ScrollToInitial();
         });
 
@@ -722,22 +715,27 @@ internal sealed class VirtualListCore : Component, INearEndOwner
     private bool rightToLeft;
 
     private Element? topSpacer;
+    private Element? bottomSpacer;
     private Element? headerBox;
 
     // The feed's keys, when it has them (not a table's rows or a grid's lines).
     private FeedKeys? feedKeys;
 
-    // The top spacer is the row's first item, at its start: the list's left edge, or its right edge in a right-to-left
-    // list. Read while the list isn't scrolled away from that edge (mounting, a resize); a scroll position says it too.
-    private void ReadDirection(Rect list)
+    // The spacers are the row's first and last item, so the one that is further left says which way it runs, wherever the
+    // list is scrolled to. At the same place, in a list that is hidden or empty, they say nothing; a scroll position says
+    // it too.
+    private void ReadDirection()
     {
-        if (topSpacer is not { } spacer || list.Width <= 0)
+        if (!Horizontal || topSpacer is not { } first || bottomSpacer is not { } last)
         {
             return;
         }
 
-        var at = spacer.GetRect();
-        rightToLeft = list.X + list.Width - (at.X + at.Width) < at.X - list.X;
+        var ahead = last.GetRect().X - first.GetRect().X;
+        if (ahead != 0)
+        {
+            rightToLeft = ahead < 0;
+        }
     }
 
     // Gap is a margin before every item but the first, counted in the item's size.
