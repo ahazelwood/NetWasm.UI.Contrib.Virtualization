@@ -1,0 +1,15 @@
+@using NetWasm.UI.Contrib
+@using NetWasm.UI.Reactive
+@using PeopleTable = NetWasm.UI.Contrib.VirtualList<MyApp.Person>
+<PeopleTable class="people" Label="People"
+             Items="@(() => people.Value)"
+             Key="@(p => p.Id)"
+             Layout="@VirtualLayout.Table"
+             DefaultSize="@(34)">
+    <template slot="TableHeader"><tr><th>Name</th><th>City</th></tr></template>
+    <template slot="Row" context="person"><td>@person.Name</td><td>@person.City</td></template>
+</PeopleTable>
+
+@code {
+    private readonly Signal<IReadOnlyList<MyApp.Person>> people = new([new(1, "Ada", "Lagos")]);
+}

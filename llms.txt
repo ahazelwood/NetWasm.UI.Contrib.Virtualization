@@ -1,0 +1,33 @@
+# NwUi.Contrib.Virtualization
+
+> Virtual lists, grids and masonry for NetWasm.UI apps: `VirtualList<T>`, `VirtualGrid<T>` and `VirtualMasonry<T>` render only the items in view, measure them, and keep what is on screen still when items are added, removed or resized. Tables, carousels, sticky group headers, paged data, load-more with bounded retries, chats, right-to-left, the ARIA feed pattern.
+
+Key facts for code generation:
+
+- The NuGet package is `NwUi.Contrib.Virtualization`; the namespace is `NetWasm.UI.Contrib` (`using NetWasm.UI.Contrib;`). It needs NwUi 0.23.0 or later. Nothing goes in `index.html` or `Program.cs`.
+- In `.nwui` templates name the component with its item type first: `@using PostList = NetWasm.UI.Contrib.VirtualList<MyApp.Post>`, then `<PostList Items="@(() => posts.Value)" Key="@(p => p.Id)">` with a `<template slot="Row" context="post">` (`Cell` in a grid, `Item` in a masonry).
+- The component is its own scroller: give it a height, or set `ScrollsWithPage`. Rows have no margins: use padding or `Gap`.
+- `Items` is a function, read where signals are tracked. A list changed in place needs `Refresh()`.
+- A chat is `AnchorMode = VirtualAnchorMode.End`. A table is `Layout = VirtualLayout.Table`.
+- `OnNearEnd` and `ItemsProvider` already retry a limited number of times: let the load throw.
+- Jump after a change with `Scheduler.AfterFlush(() => list.ScrollToIndex(i))`.
+- All docs in one file: [llms-full.txt](https://ahazelwood.github.io/NetWasm.UI.Contrib.Virtualization/llms-full.txt). An agent skill: [skills/nwui-contrib-virtualization/SKILL.md](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/skills/nwui-contrib-virtualization/SKILL.md). NetWasm.UI itself: [llms.txt](https://matengo.github.io/NetWasm.UI/llms.txt).
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/README.md): what the package does, when to use it, installing it
+- [The guide](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/docs/guide.md): layouts, sizes, what stays still, paging, chats, accessibility, tests, troubleshooting
+- [Options and types](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/docs/options.md): every public member, with defaults
+- [Reactive items, or plain ones](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/docs/reactive-lists.md): updating items on screen
+- [AI coding assistants](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/docs/ai-assistants.md): the skill, `llms.txt`, lines for your project's `AGENTS.md`
+
+## Examples
+
+- [Live examples](https://ahazelwood.github.io/NetWasm.UI.Contrib.Virtualization/): one page per use, each with its source
+- [Example sources](https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/tree/main/samples/Examples/Demos): feeds, inbox, chat, contacts, grid, masonry, carousel, table, paged data, infinite scrolling
+
+## Optional
+
+- [Size](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/docs/size.md) and [speed](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/docs/speed.md)
+- [Changelog](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/CHANGELOG.md)
+- [Security policy](https://raw.githubusercontent.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/main/SECURITY.md)

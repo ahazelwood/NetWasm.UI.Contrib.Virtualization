@@ -1,6 +1,6 @@
-name: Example app
+name: Examples site
 
-# Deploys the example app (built and tested by ci.yml) to GitHub Pages. Releases deploy it too (release.yml); run this
+# Deploys the examples site (built and tested by ci.yml) to GitHub Pages. Releases deploy it too (release.yml); run this
 # to update it between releases. Needs Pages enabled with "GitHub Actions" as the source (Settings > Pages).
 
 on:

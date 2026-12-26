@@ -227,10 +227,22 @@ async function edges(page, { demo, add: [prepend, append], sideways }) {
   await wheel(page, sideways ? 0 : 3000, sideways ? 3000 : 0);
   await settle(page);
   await page.locator("main [data-hold]").selectOption("End");
-  const atEnd = () => page.waitForFunction(() => Math.abs(t.toEnd()) <= 2, null, { timeout: 1000 }).then(() => true, () => false);
-  check(`${name}: ${demo}: picking the end goes there at once`, await atEnd());
+  // In frames, not milliseconds: a second is 60 of them here, and fewer on a busy machine.
+  const atEnd = () => page.evaluate(async () => {
+    const seen = [];
+    for (let frame = 0; frame < 60; frame++) {
+      const left = Math.abs(t.toEnd());
+      if (left <= 2) return "";
+      if (frame % 10 === 0) seen.push(left.toFixed(1));
+      await new Promise(requestAnimationFrame);
+    }
+    return `px from it, every 10 frames: ${seen.join(", ")}`;
+  });
+  let missed = await atEnd();
+  check(`${name}: ${demo}: picking the end goes there at once`, missed === "", missed);
   await settle(page);
-  check(`${name}: ${demo}: and stays there too`, await atEnd(), `${(await page.evaluate(() => t.toEnd())).toFixed(1)}px from it`);
+  missed = await atEnd();
+  check(`${name}: ${demo}: and stays there too`, missed === "", missed);
   for (const time of ["", " again"]) {
     await button(page, append).click();
     await settle(page);

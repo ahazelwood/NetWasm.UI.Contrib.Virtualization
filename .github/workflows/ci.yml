@@ -68,6 +68,20 @@ jobs:
           # Served from https://<owner>.github.io/<repository>/
           node tools/pages.mjs "$RUNNER_TEMP/examples" "/${GITHUB_REPOSITORY#*/}/"
 
+      - name: Add llms.txt and llms-full.txt (docs for AI coding agents) to the site
+        run: |
+          cp llms.txt "$RUNNER_TEMP/examples/llms.txt"
+          # llms-full.txt: the summary and rules from llms.txt, then the README, the docs and the skill.
+          {
+            sed '/^## Docs/,$d' llms.txt
+            for f in README.md docs/guide.md docs/options.md docs/reactive-lists.md skills/nwui-contrib-virtualization/SKILL.md; do
+              printf '\n\n---\n\n<!-- %s -->\n\n' "$f"
+              cat "$f"
+            done
+          } > "$RUNNER_TEMP/examples/llms-full.txt"
+          grep -q '^## Choosing a layout' "$RUNNER_TEMP/examples/llms-full.txt"
+          grep -q '^## Rules agents get wrong' "$RUNNER_TEMP/examples/llms-full.txt"
+
       - uses: actions/upload-artifact@v7
         with:
           name: examples

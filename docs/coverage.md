@@ -25,7 +25,7 @@
 
 ## Only in a browser
 
-These have unit tests, but what they are for shows only where a browser lays out the page: `tests/e2e/feed-e2e.mjs`
+These have unit tests, but what they are for shows only where a browser lays out the page: `tests/e2e/examples-e2e.mjs`
 checks them in Chromium, Firefox and WebKit.
 
 - Nothing on screen moves in any painted frame while rows are measured for the first time.

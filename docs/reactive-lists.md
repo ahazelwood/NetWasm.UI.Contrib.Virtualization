@@ -22,7 +22,7 @@ private void MarkRead(Mail mail)
 
 The list is read again, which takes time in proportion to its items, and the row whose item is another one is drawn
 again. Give the list a `Key`, so that the row keeps its place and its measured size. What was in the row is new: if one
-of its buttons had the focus, the app gives it back, as the example app's inbox does.
+of its buttons had the focus, the app gives it back, as the [inbox example](https://ahazelwood.github.io/NetWasm.UI.Contrib.Virtualization/inbox) does.
 
 ## Reactive items
 

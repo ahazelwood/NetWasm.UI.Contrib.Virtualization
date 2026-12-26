@@ -9,13 +9,13 @@ every change comes with a test, and coverage never goes down.
 dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests --collect:"XPlat Code Coverage" --results-directory artifacts/coverage
 node tools/coverage.mjs artifacts/coverage
 
-dotnet publish samples/VirtualFeed -c Release -p:NetWasmOptimization=Oz -o artifacts/VirtualFeed
+dotnet publish samples/Examples -c Release -p:NetWasmOptimization=Oz -o artifacts/Examples
 cd tests/e2e && npm install && npx playwright install && cd ../..
-node tests/e2e/feed-e2e.mjs artifacts/VirtualFeed chromium
+node tests/e2e/examples-e2e.mjs artifacts/Examples chromium
 ```
 
-Repeat the last one with `firefox` and `webkit`. To open the example app, serve `artifacts/VirtualFeed` with any static
-file server, or run `node tools/serve.mjs artifacts/VirtualFeed`.
+Repeat the last one with `firefox` and `webkit`. To open the examples site, serve `artifacts/Examples` with any static
+file server, or run `node tools/serve.mjs artifacts/Examples`.
 
 ## Rules
 
@@ -31,11 +31,11 @@ file server, or run `node tools/serve.mjs artifacts/VirtualFeed`.
 - **No JavaScript in the package**, and only public NetWasm.UI API.
 - Left comes before top in every NetWasm.UI scroll call. All are doubles, so a swapped pair compiles:
   `ScrollArgumentTests` uses different numbers for each.
-- Public API changes go in `PublicAPI.Unshipped.txt`, user-visible ones in `CHANGELOG.md` and `docs/guide.md`.
+- Public API changes go in `PublicAPI.Unshipped.txt`, user-visible ones in `CHANGELOG.md`,
+  `docs/options.md` and `docs/guide.md`. A sample in the documentation needs the same code in a `Docs*` file of the unit
+  tests, which check both.
 - Comments say why, not what changed.
 
 ## Releasing
 
-Set `VersionPrefix` in `Directory.Build.props`, move the changelog's Unreleased section under the version, and push the
-tag (`v0.1.0`). `release.yml` runs every check, publishes to NuGet and creates the GitHub release. After the first
-release, set `PackageValidationBaselineVersion` in the project so a breaking change fails the build.
+See [README.md](README.md#releasing).

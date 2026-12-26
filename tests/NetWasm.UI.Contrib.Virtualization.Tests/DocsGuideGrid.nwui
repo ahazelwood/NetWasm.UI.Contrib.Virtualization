@@ -1,0 +1,15 @@
+@using NetWasm.UI.Contrib
+@using NetWasm.UI.Reactive
+@using PhotoGrid = NetWasm.UI.Contrib.VirtualGrid<MyApp.Photo>
+<PhotoGrid class="photos" Label="Photos"
+           Items="@(() => photos.Value)"
+           Key="@(p => p.Id)"
+           MinColumnWidth="@(180)"
+           Gap="@(8)"
+           EstimatedLineSize="@(200)">
+    <template slot="Cell" context="photo"><img src="@photo.Url" alt="@photo.Caption" loading="lazy" /></template>
+</PhotoGrid>
+
+@code {
+    private readonly Signal<IReadOnlyList<MyApp.Photo>> photos = new([new(1, "a.jpg", "A lake", 200)]);
+}

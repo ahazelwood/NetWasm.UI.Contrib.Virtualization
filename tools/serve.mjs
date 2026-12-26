@@ -1,4 +1,4 @@
-// Serves a published example app on this machine only, to try it in a browser.
+// Serves the published examples site on this machine only, to try it in a browser.
 //   node tools/serve.mjs <published app> [port, 5210 by default]
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";

@@ -1,6 +1,6 @@
 # Security review
 
-Of version 0.1.0 before its release, December 2026: the package's code, the example app and the workflows, read in full.
+Of version 0.1.0 before its release, December 2026: the package's code, the examples site and the workflows, read in full.
 
 ## The package
 
@@ -20,11 +20,11 @@ Of version 0.1.0 before its release, December 2026: the package's code, the exam
 it announces, so a wrong count of a billion uses up the page's memory. Take pages from a server you trust, or check the
 count. This affects only the user's own tab.
 
-## The example app
+## The examples site
 
-Its data is made in the page. The code panel shows the demo's source: it escapes the text before using `innerHTML`, and
-loads only file names on a fixed list. The timing panel's `innerHTML` holds only numbers. It uses `localStorage` for one
-setting.
+Its data is made in the page. The source next to each demo comes from files published with the site, whose names are fixed
+in the app, and is shown as text. The site runs under a Content Security Policy with Trusted Types, so nothing on it can
+set `innerHTML`. It uses `localStorage` for one setting: whether the timing strip is open.
 
 ## Building and releasing
 

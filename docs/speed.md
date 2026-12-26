@@ -6,7 +6,7 @@ not with yours.
 
 ## Scrolling
 
-`tests/e2e/scroll-speed.mjs` on the example app. The mouse wheel turns 120 times, 120px each and 16 ms apart, three
+`tests/e2e/scroll-speed.mjs` on the examples site. The mouse wheel turns 120 times, 120px each and 16 ms apart, three
 times over; each line is the median round.
 
 | Demo | Items | Rows on the page | Script, ms per step | Layout, ms per step | All work, ms per step | Worst frame, ms |

@@ -1,0 +1,18 @@
+@using NetWasm.UI.Reactive
+@using PostList = NetWasm.UI.Contrib.VirtualList<MyApp.Post>
+<PostList @ref="list" class="feed" Label="Posts"
+          Items="@(() => posts.Value)"
+          Key="@(p => p.Id)"
+          Gap="@(8)">
+    <template slot="Row" context="post">
+        <h3>@post.Title</h3>
+        <p>@post.Body</p>
+    </template>
+    <template slot="EmptyContent"><p>Nothing here yet.</p></template>
+</PostList>
+
+@code {
+    private readonly Signal<IReadOnlyList<MyApp.Post>> posts = new([]);
+
+    public int Shown => list.Count;
+}

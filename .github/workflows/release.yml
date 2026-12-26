@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag such as v0.1.0 (or v0.2.0-preview.1) to publish NwUi.Contrib.Virtualization to NuGet and create a
-# GitHub release with the package attached. See "Releasing" in AGENTS.md.
+# GitHub release with the package attached. See "Releasing" in README.md.
 #
 # NuGet uses Trusted Publishing, so there is no API key to store: on nuget.org, a Trusted Publishing policy
 # (your profile > Trusted Publishing; owner ahazelwood, repository NetWasm.UI.Contrib.Virtualization, workflow file
@@ -43,15 +43,25 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Check the version
+      - name: Check the version, changelog and public API
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          FAIL=
           # The tag is the version; VersionPrefix must already say so (v0.2.0-preview.1 needs 0.2.0).
           PREFIX=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)
           [ "${VERSION%%-*}" = "$PREFIX" ] \
-            || { echo "::error file=Directory.Build.props::VersionPrefix is $PREFIX, the tag says ${VERSION%%-*}"; exit 1; }
+            || { echo "::error file=Directory.Build.props::VersionPrefix is $PREFIX, the tag says ${VERSION%%-*}"; FAIL=1; }
+          grep -qF "## [$VERSION]" CHANGELOG.md \
+            || { echo "::error file=CHANGELOG.md::CHANGELOG.md has no '## [$VERSION]' section"; FAIL=1; }
+          # The released API is shipped: PublicAPI.Unshipped.txt holds only the header.
+          for f in src/*/PublicAPI.Unshipped.txt; do
+            if tr -d '\r' < "$f" | grep -qv -e '^#nullable enable$' -e '^[[:space:]]*$'; then
+              echo "::error file=$f::Move the lines in $f into PublicAPI.Shipped.txt"; FAIL=1
+            fi
+          done
+          [ -z "$FAIL" ]
 
       - name: Pack
         run: |
@@ -81,8 +91,12 @@ jobs:
         run: |
           PRERELEASE=""
           case "$VERSION" in *-*) PRERELEASE="--prerelease";; esac
+          # The CHANGELOG section for this version is the release text.
+          awk -v v="## [$VERSION]" 'index($0, v) == 1 {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # Links like (docs/x.md) are relative to the repository root; on the release page they must be absolute.
+          sed -i -E "s#\]\((\./)?([^)#:][^):]*)\)#](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/\2)#g" "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/feed/*.nupkg \
-            --title "NwUi.Contrib.Virtualization $VERSION" --generate-notes $PRERELEASE
+            --title "NwUi.Contrib.Virtualization $VERSION" --notes-file "$RUNNER_TEMP/notes.md" $PRERELEASE
 
   examples:
     # The examples site (assembled and tested by the ci job from this tag) on GitHub Pages. Needs Pages enabled with
