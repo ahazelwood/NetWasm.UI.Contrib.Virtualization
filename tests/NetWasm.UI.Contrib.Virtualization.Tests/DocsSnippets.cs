@@ -1,5 +1,6 @@
 using MyApp;
 using NetWasm.UI;
+using NetWasm.UI.Dom;
 using NetWasm.UI.Reactive;
 using NetWasm.UI.Contrib;
 using static NetWasm.UI.Html;

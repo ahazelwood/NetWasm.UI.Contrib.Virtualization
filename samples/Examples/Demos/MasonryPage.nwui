@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using PinBoard = NetWasm.UI.Contrib.VirtualMasonry<Examples.Demos.Pin>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <label class="field">Batch <input class="num" inputmode="numeric" @bind="batch" /></label>
@@ -9,8 +9,10 @@
                 <button type="button" @onclick="() => Add(false)">Append</button>
             </div>
             <HoldPicker Value="@hold" @onpick="HoldAt" />
-            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-            <button type="button" class="primary" @onclick="Jump">Go</button>
+            <div class="go">
+                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+                <button type="button" class="primary" @onclick="Jump">Go</button>
+            </div>
             <label class="field">Width
                 <select @bind="width">
                     <option value="100%">100%</option>

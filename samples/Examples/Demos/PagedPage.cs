@@ -84,13 +84,6 @@ public sealed partial class PagedPage
     private Person NewPerson()
     {
         var id = nextId++;
-        var words = random.Next(4, 40);
-        var note = new System.Text.StringBuilder();
-        for (var w = 0; w < words; w++)
-        {
-            note.Append(w == 0 ? string.Empty : " ").Append(w % 5 == 0 ? "notes" : w % 3 == 0 ? "about" : "this person");
-        }
-
-        return new Person(id, Names[random.Next(Names.Length)], Cities[random.Next(Cities.Length)], random.Next(1000), note.Append('.').ToString());
+        return new Person(id, Names[random.Next(Names.Length)], Cities[random.Next(Cities.Length)], random.Next(1000), Demo.Prose(random, random.Next(4, 40)));
     }
 }

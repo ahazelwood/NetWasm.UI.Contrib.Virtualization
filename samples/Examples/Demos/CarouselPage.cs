@@ -62,7 +62,7 @@ public sealed partial class CarouselPage
     private string Hud()
     {
         var w = range.Value;
-        return $"{slides.Value.Count} cards · rendering {w.First}–{w.Last} ({w.Count}) · {status.Value}";
+        return $"{slides.Value.Count} cards · rendering {w.First}–{w.Last} ({w.Count}){Demo.Also(status.Value)}";
     }
 
     private List<Slide> Generate(int count)

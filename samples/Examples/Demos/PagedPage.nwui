@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using PeopleList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.Person>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <label class="field">Delay
@@ -20,8 +20,10 @@
                 </select>
             </label>
             <button type="button" @onclick="ServerAdds">Server adds 5 at the top + Refresh</button>
-            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-            <button type="button" class="primary" @onclick="Jump">Go</button>
+            <div class="go">
+                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+                <button type="button" class="primary" @onclick="Jump">Go</button>
+            </div>
         </div>
         <output id="hud">@Hud()</output>
     </div>

@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using PostList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.Post>
-<div class="page">
+<div class="demo">
     <div class="@(Page ? "controls sticky" : "controls")" @ref="controls">
         <div class="bar">
             <span class="bar-title">Items</span>
@@ -21,13 +21,15 @@
         </div>
         <div class="bar">
             <span class="bar-title">Navigate</span>
-            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-            <select aria-label="Align" @bind="align">
-                <option value="Start">Start</option>
-                <option value="Center">Center</option>
-                <option value="End">End</option>
-            </select>
-            <button type="button" class="primary" @onclick="Jump">Go</button>
+            <div class="go">
+                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+                <select aria-label="Align" @bind="align">
+                    <option value="Start">Start</option>
+                    <option value="Center">Center</option>
+                    <option value="End">End</option>
+                </select>
+                <button type="button" class="primary" @onclick="Jump">Go</button>
+            </div>
             <div class="seg">
                 <button type="button" @onclick="() => list.ScrollToIndex(0)">Top</button>
                 <button type="button" @onclick="() => list.ScrollToIndex(list.Count - 1, ScrollAlign.End)">End</button>

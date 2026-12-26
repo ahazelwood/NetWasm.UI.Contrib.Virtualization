@@ -4,6 +4,7 @@ using System;
 using Examples.Code;
 using Examples.Demos;
 using NetWasm.UI;
+using NetWasm.UI.Reactive;
 using NetWasm.UI.Routing;
 using static NetWasm.UI.Html;
 
@@ -76,6 +77,11 @@ public sealed class AppRoot : Component
             routes[i + 1] = Route("/" + example.Slug, () => Show(example), title: example.Title + " example – " + PackageId);
         }
 
+        // On a phone the list of examples opens from a button that names the current one (site.css shows it there only).
+        var open = new Signal<bool>(false);
+        var toggle = Button(Type("button"), Class("examples-toggle"), Attr("aria-expanded", () => open.Value ? "true" : "false"),
+            Attr("aria-controls", "examples-list"), OnClick(() => open.Value = !open.Value), Text(Current));
+
         var content = Div(Class("examples-main"), Attr("tabindex", "-1"), Routes(NotFound, routes));
         return Div(
             Class("shell"),
@@ -98,8 +104,12 @@ public sealed class AppRoot : Component
                 Div(
                     Class("examples-nav"),
                     P(Class("eyebrow"), "Examples"),
+                    toggle,
                     Nav(
+                        Id("examples-list"),
+                        Class(() => open.Value ? "open" : null),
                         Attr("aria-label", "Examples"),
+                        OnClick(() => open.Value = false),
                         Link("/", Class(() => Router.Current!.IsActive("/", exact: true) ? "active" : null), "Overview"),
                         Spread(NavItems()))),
                 content),
@@ -118,6 +128,20 @@ public sealed class AppRoot : Component
                         A(Href("llms.txt"), Attr("target", "_self"), "llms.txt"),
                         External("https://matengo.github.io/NetWasm.UI/", "NetWasm.UI"),
                         Span("MIT licensed")))));
+    }
+
+    private static string Current()
+    {
+        var path = Router.Current!.PathName;
+        foreach (var example in All)
+        {
+            if (path == "/" + example.Slug)
+            {
+                return example.Title;
+            }
+        }
+
+        return "Overview";
     }
 
     /// <summary>A link that leaves the site (the router ignores it) and opens in a new tab.</summary>
@@ -154,7 +178,7 @@ public sealed class AppRoot : Component
             P(Class("lead"), "Lists, grids and masonry that render only what is in view. Every example below runs in your browser, in this site's Wasm. The source shown next to it is the actual file."),
             Div(
                 Class("quick-start"),
-                new CodeBlock { Source = SiteInfo.OnNuGet ? "dotnet add package " + PackageId : BuildIt, Lang = "sh", Caption = SiteInfo.OnNuGet ? "Install" : "Install: not on NuGet yet, so build it first" }.Render(),
+                new CodeBlock { Source = SiteInfo.OnNuGet ? "dotnet add package " + PackageId : BuildIt, Lang = "sh", Caption = SiteInfo.OnNuGet ? "Install" : "Install (not on NuGet yet)" }.Render(),
                 new CodeBlock { Source = QuickStart, Lang = "nwui", Caption = "Use" }.Render()),
             Div(Class("example-grid"), Spread(cards)));
     }

@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using PeopleTable = NetWasm.UI.Contrib.VirtualList<Examples.Demos.Person>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <button type="button" @onclick="() => SortBy(false)">Sort by #</button>

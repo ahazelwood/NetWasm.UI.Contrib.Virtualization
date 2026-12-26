@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using ContactList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.ContactRow>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <label class="field">Group of <input class="num" inputmode="numeric" @bind="batch" /></label>

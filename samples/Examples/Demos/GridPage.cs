@@ -74,7 +74,7 @@ public sealed partial class GridPage
         }
 
         var w = list.Window;
-        return $"{photos.Value.Count} photos · {list.ColumnCount} columns · rendering {w.First}–{w.Last} ({w.Count}) · {status.Value}";
+        return $"{photos.Value.Count} photos · {list.ColumnCount} columns · rendering {w.First}–{w.Last} ({w.Count}){Demo.Also(status.Value)}";
     }
 
     private List<Photo> Generate(int count)

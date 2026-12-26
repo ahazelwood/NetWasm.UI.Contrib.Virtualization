@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using MessageList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.Message>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <label class="check"><input type="checkbox" @bind="incoming" /> Messages keep arriving</label>

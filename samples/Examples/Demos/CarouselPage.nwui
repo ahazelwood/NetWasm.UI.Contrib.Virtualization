@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using SlideList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.Slide>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <label class="field">Batch <input class="num" inputmode="numeric" @bind="batch" /></label>
@@ -9,8 +9,10 @@
                 <button type="button" @onclick="() => Add(false)">Append</button>
             </div>
             <HoldPicker Value="@hold" @onpick="HoldAt" Start="the left end" End="the right end" />
-            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-            <button type="button" class="primary" @onclick="Jump">Go</button>
+            <div class="go">
+                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+                <button type="button" class="primary" @onclick="Jump">Go</button>
+            </div>
         </div>
         <output id="hud">@Hud()</output>
     </div>

@@ -478,8 +478,13 @@ const sources = page => page.waitForFunction(() => {
 
 job("example picker", async page => {
   await openOverview(page, app);
-  for (const width of [1920, 1440, 1100, 875, 375]) {
+  for (const width of [1920, 1440, 1100, 875, 768, 720, 375, 320]) {
     await page.setViewportSize({ width, height: 800 });
+    // Beside the example, or on a phone in a menu above it.
+    const menu = page.locator(".examples-toggle");
+    const beside = await page.evaluate(() => document.querySelector(".examples-nav").getBoundingClientRect().right <= document.querySelector(".examples-main").getBoundingClientRect().left);
+    check(`${name}: at ${width}px the examples are ${width > 720 ? "on the left" : "in a menu"}`, beside === width > 720 && await menu.isVisible() === width <= 720);
+    if (width <= 720 && await menu.getAttribute("aria-expanded") === "false") await menu.click();
     const cut = await page.evaluate(names => {
       const links = [...document.querySelectorAll(".examples-nav nav a")];
       const lost = names.filter(n => !links.some(l => { const r = l.getBoundingClientRect(); return l.textContent === n && r.width > 0 && r.left >= 0 && r.right <= innerWidth; }));
@@ -487,6 +492,15 @@ job("example picker", async page => {
     }, ["Overview", ...all]);
     check(`${name}: at ${width}px every example can be picked`, cut === "", `not: ${cut}`);
   }
+  await page.locator(".examples-nav").getByRole("link", { name: "Chat", exact: true }).click();
+  await showsDemo(page, "Chat");
+  check(`${name}: picking one closes the menu, which then names it`, await page.evaluate(() => {
+    const menu = document.querySelector(".examples-toggle");
+    return menu.textContent === "Chat" && menu.getAttribute("aria-expanded") === "false" && !document.querySelector(".examples-nav nav").offsetHeight;
+  }));
+  await openOverview(page, app);
+  await page.locator(".examples-toggle").click();
+  await audit(page, "the menu on a phone");
   check(`${name}: the overview has a card for each`, await page.locator(".example-card").count() === all.length);
 });
 

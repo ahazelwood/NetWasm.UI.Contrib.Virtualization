@@ -57,7 +57,7 @@ public sealed partial class InfinitePage
         for (var i = 0; i < count; i++)
         {
             var n = from + i;
-            batch.Add($"Post {n}: " + new string('·', n * 37 % 240) + " end of post " + n + ".");
+            batch.Add($"Post {n}. " + Demo.Prose(new Random(n), 4 + n * 37 % 60));
         }
 
         return batch;

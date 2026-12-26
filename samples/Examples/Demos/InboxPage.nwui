@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using MailList = NetWasm.UI.Contrib.VirtualList<Examples.Demos.IMail>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <label class="field">Mails are
@@ -16,8 +16,10 @@
         </div>
         <div class="bar">
             <HoldPicker Value="@hold" @onpick="HoldAt" />
-            <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
-            <button type="button" class="primary" @onclick="Jump">Go</button>
+            <div class="go">
+                <label class="field">Go to index <input class="num" inputmode="numeric" @bind="jump" /></label>
+                <button type="button" class="primary" @onclick="Jump">Go</button>
+            </div>
         </div>
         <output id="hud">@Hud()</output>
         <output id="cost">@cost</output>

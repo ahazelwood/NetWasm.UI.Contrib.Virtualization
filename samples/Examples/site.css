@@ -106,6 +106,7 @@ html[data-ready] .boot, body:has(#app > *) .boot { display: none; }
 .examples-nav a { color: var(--muted); padding: .45rem .75rem; border-radius: 8px; }
 .examples-nav a:hover { color: var(--text); background: var(--surface); text-decoration: none; }
 .examples-nav a.active { color: var(--text); background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }
+.examples-toggle { display: none; }
 .examples-main { min-width: 0; }
 .examples-main:focus, .examples-main h1:focus:not(:focus-visible) { outline: none; }
 .example h1 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); }
@@ -141,9 +142,19 @@ html[data-ready] .boot, body:has(#app > *) .boot { display: none; }
 /* Responsive */
 @media (max-width: 960px) {
   .quick-start { grid-template-columns: minmax(0, 1fr); }
-  .examples { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .examples { grid-template-columns: 150px minmax(0, 1fr); gap: 1.5rem; }
+}
+/* A phone: the examples in a menu above the demo. */
+@media (max-width: 720px) {
+  .examples { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .examples-nav { position: static; }
-  .examples-nav nav { display: flex; flex-wrap: wrap; }
+  .examples-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 2.75rem; padding: .5rem .9rem; border: 1px solid #5a5a80; border-radius: 10px; background: var(--surface); color: var(--text); font: 600 1rem var(--sans); cursor: pointer; }
+  .examples-toggle:hover { border-color: #8585b0; background: var(--surface-2); }
+  .examples-toggle::after { content: ""; width: .5rem; height: .5rem; margin: -.25rem .25rem 0; border: solid var(--accent-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .examples-toggle[aria-expanded=true]::after { margin-top: .25rem; transform: rotate(225deg); }
+  .examples-nav nav { display: none; grid-template-columns: 1fr 1fr; margin-top: .4rem; padding: .4rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-alt); }
+  .examples-nav nav.open { display: grid; }
+  .examples-nav a { padding: .65rem .75rem; }
 }
 /* Wide: the source beside the demo, as tall as it, scrolling in a column of its own. */
 @media (min-width: 1500px) {

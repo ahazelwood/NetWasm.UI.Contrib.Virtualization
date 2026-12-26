@@ -74,7 +74,7 @@ public sealed partial class MasonryPage
     }
 
     private string Hud() => ready.Value
-        ? $"{pins.Value.Count} pins · {list.LaneCount} lanes · rendering {list.Rendered.Count} · {status.Value}"
+        ? $"{pins.Value.Count} pins · {list.LaneCount} lanes · rendering {list.Rendered.Count}{Demo.Also(status.Value)}"
         : string.Empty;
 
     private List<Pin> Generate(int count)

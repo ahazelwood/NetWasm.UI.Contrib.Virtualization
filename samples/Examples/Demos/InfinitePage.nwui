@@ -1,6 +1,6 @@
 @using NetWasm.UI.Contrib
 @using TextList = NetWasm.UI.Contrib.VirtualList<string>
-<div class="page">
+<div class="demo">
     <div class="controls">
         <div class="bar">
             <label class="field">Delay

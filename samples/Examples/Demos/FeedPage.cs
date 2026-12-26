@@ -21,10 +21,6 @@ public sealed partial class FeedPage
 {
     private static readonly string[] Authors = ["Ada", "Grace", "Linus", "Barbara", "Ken", "Margaret", "Alan", "Frances"];
 
-    private static readonly string[] Words =
-        "the a list of items renders only what is in view while each row is measured and its size kept so scrolling stays smooth and nothing jumps when images load above the reader"
-            .Split(' ');
-
     // The feed as the user left it, one per mode: switching tabs and back brings it back (GetState, InitialState).
     private static readonly Saved?[] saved = new Saved?[2];
 
@@ -197,7 +193,7 @@ public sealed partial class FeedPage
     {
         var w = range.Value;
         var moving = ready.Value && list.IsScrolling ? " · scrolling" : string.Empty;
-        return $"{posts.Value.Count} posts · rendering {w.First}–{w.Last} ({w.Count}) · {edges.Value}{moving} · {status.Value}";
+        return $"{posts.Value.Count} posts · rendering {w.First}–{w.Last} ({w.Count}) · {edges.Value}{moving}{Demo.Also(status.Value)}";
     }
 
     private List<Post> Generate(int count)
@@ -207,18 +203,12 @@ public sealed partial class FeedPage
         {
             var id = nextId++;
             var kind = random.Next(3);
-            var words = kind == 2 ? random.Next(80, 160) : random.Next(8, 30);
-            var body = new System.Text.StringBuilder();
-            for (var w = 0; w < words; w++)
-            {
-                body.Append(w == 0 ? string.Empty : " ").Append(Words[random.Next(Words.Length)]);
-            }
-
+            var body = Demo.Prose(random, kind == 2 ? random.Next(80, 160) : random.Next(8, 30));
             posts.Add(new Post(
                 id,
                 Authors[random.Next(Authors.Length)],
                 "Post " + id.ToString(CultureInfo.InvariantCulture),
-                body.Append('.').ToString(),
+                body,
                 kind == 1 ? random.Next(120, 360) : 0));
         }
 

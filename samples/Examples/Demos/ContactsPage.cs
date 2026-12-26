@@ -59,7 +59,7 @@ public sealed partial class ContactsPage
     private string Hud()
     {
         var w = range.Value;
-        return $"{rows.Value.Count} rows · rendering {w.First}–{w.Last} ({w.Count}) · {status.Value}";
+        return $"{rows.Value.Count} rows · rendering {w.First}–{w.Last} ({w.Count}){Demo.Also(status.Value)}";
     }
 
     private List<ContactRow> Contacts(int count)
@@ -72,7 +72,7 @@ public sealed partial class ContactsPage
             var size = count / 26 + (i < count % 26 ? 1 : 0);
             for (var j = 0; j < size; j++)
             {
-                all.Add(new ContactRow($"c:{letter}{j}", $"{letter}{Surname()} {First[random.Next(First.Length)]}", false));
+                all.Add(new ContactRow($"c:{letter}{j}", $"{Surname(letter)} {First[random.Next(First.Length)]}", false));
             }
         }
 
@@ -90,15 +90,17 @@ public sealed partial class ContactsPage
         return group;
     }
 
-    private string Surname()
+    // Letters that take turns after the group's own, so that a name can be read out.
+    private string Surname(string first)
     {
-        const string letters = "aeiourlnstmk";
-        var chars = new char[random.Next(3, 8)];
-        for (var i = 0; i < chars.Length; i++)
+        const string vowels = "aeiou", others = "lnrstmkdv";
+        var name = new System.Text.StringBuilder(first);
+        var vowel = !"AEIOU".Contains(first);
+        for (var left = random.Next(3, 8); left > 0; left--, vowel = !vowel)
         {
-            chars[i] = letters[random.Next(letters.Length)];
+            name.Append(vowel ? vowels[random.Next(vowels.Length)] : others[random.Next(others.Length)]);
         }
 
-        return new string(chars);
+        return name.ToString();
     }
 }

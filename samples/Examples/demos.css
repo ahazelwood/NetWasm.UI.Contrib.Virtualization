@@ -7,8 +7,10 @@
 .controls { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: .35rem .75rem; margin-bottom: .9rem; }
 .bar { display: flex; flex-wrap: wrap; gap: .5rem .7rem; align-items: center; padding: .45rem 0; font-size: .88rem; }
 .bar + .bar { border-top: 1px solid var(--border); }
-.bar-title { flex: 0 0 4.6rem; font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.field { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); }
+.bar:has(> .bar-title) { position: relative; padding-inline-start: 5.3rem; }
+.bar-title { position: absolute; inset-inline-start: 0; top: 1rem; font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.go { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.field { display: inline-flex; flex-wrap: wrap; max-width: 100%; white-space: nowrap; align-items: center; gap: .4rem; color: var(--muted); }
 .check { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; min-height: 2rem; }
 .check input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
 .live-body button, .live-body select, .live-body input:not([type=checkbox]) { font: inherit; line-height: 1.2; color: var(--text); }
@@ -120,7 +122,8 @@
 .table-list tr[data-index]::after { content: attr(data-index); border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; }
 
 /* Paged data */
-.person { padding: .5rem .8rem; border-bottom: 1px solid var(--border); }
+.person { padding: .5rem .8rem; }
+.feed article:has(> .person) { border-bottom: 1px solid var(--border); }
 .person p { margin: .2rem 0 0; color: var(--muted); font-size: .88rem; }
 .person .city { color: var(--muted); font-size: .88rem; }
 .person.placeholder { color: var(--muted); background: repeating-linear-gradient(90deg, var(--bg), var(--bg) 1rem, var(--bg-alt) 1rem, var(--bg-alt) 2rem); }
@@ -131,7 +134,9 @@
 }
 @media (max-width: 960px) { #timing .timing-text { height: 9.3em; } }
 @media (max-width: 600px) {
-  .bar-title { flex-basis: 100%; }
+  .bar:has(> .bar-title) { padding-inline-start: 0; }
+  .bar-title { position: static; flex-basis: 100%; }
+  .table-list :is(th, td):nth-child(3) { display: none; }
   .bubble { max-width: 88%; }
   .table-list th, .table-list td, .table-list thead tr::after, .table-list tr[data-index]::after { padding: .4rem .35rem; }
 }

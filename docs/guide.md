@@ -260,7 +260,7 @@ A chat is a list that holds its end, opens there, and loads older messages at th
 }
 ```
 
-It opens at the latest message. New ones come into view while the user is at the end, and change nothing on screen once
+A template has one root, so put the two in a `<div>`. The chat opens at the latest message. New ones come into view while the user is at the end, and change nothing on screen once
 the user has scrolled up to read. `LoadOlder` puts messages before the others, and the one being read stays where it is.
 
 ## Scrolling with the page
@@ -380,7 +380,7 @@ and carries on. Set the two to the size most visitors will see, so that little c
 
 ## Tests
 
-In `NwUi.Testing` nothing is laid out: the list has its `InitialViewport`, and items their estimates. Give elements sizes
+In `NwUi.Testing` nothing is laid out (`Rect` is in `NetWasm.UI.Dom`): the list has its `InitialViewport`, and items their estimates. Give elements sizes
 and scroll them, and the list does what it would in a browser:
 
 ```csharp
