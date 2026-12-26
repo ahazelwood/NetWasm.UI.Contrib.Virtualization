@@ -367,6 +367,139 @@ job("Inbox: changes", async page => {
   }
 });
 
+// A click in a row answers in that row alone, also once rows have come, gone out of view and come back: one that is gone
+// must not act on the page any more, where its button's place may be another row's by now.
+for (const [demo, add, buttons, kinds] of [
+  ["Inbox", "New mail", ["Mark", "Star", "Archive"], ["reactive", "plain"]],
+  ["Feed", "Prepend", ["Show"], [null]],
+  ["Page feed", "Prepend", ["Show"], [null]],
+]) {
+  job(`${demo}: clicks on new rows`, async page => {
+    await page.addInitScript(() => {
+      globalThis.focused = [];
+      const focus = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function (...a) {
+        focused.push(this.closest("[data-index]")?.dataset.index);
+        return focus.apply(this, a);
+      };
+    });
+    await openDemo(page, demo);
+    const scroll = async to => {
+      await page.evaluate(to => {
+        const s = t.scroller();
+        if (getComputedStyle(s).overflowY === "visible") scrollTo(0, scrollY + s.getBoundingClientRect().top - 300 + to);
+        else s.scrollTop = to;
+      }, to);
+      await page.waitForTimeout(400);
+    };
+    for (const kind of kinds) {
+      if (kind) await page.locator("[data-kind]").selectOption(kind);
+      for (let i = 0; i < 4; i++) await button(page, add).click();
+      for (const to of [2500, 0, 1500, 0]) await scroll(to);
+      if (demo !== "Page feed") await page.evaluate(() => t.scroller().scrollIntoView({ block: "center" }));
+      await settle(page);
+      for (const what of buttons) {
+        for (let nth = 0; nth < 3; nth++) {
+          // The nth such button that is well in view, and the first row, which a click further down must leave alone.
+          const at = await page.evaluate(([what, nth]) => {
+            const s = t.scroller(), inPage = getComputedStyle(s).overflowY === "visible", v = s.getBoundingClientRect();
+            const [top, bottom] = [Math.max(inPage ? 300 : v.top, 80), Math.min(inPage ? innerHeight : v.bottom, innerHeight)];
+            const found = [...s.querySelectorAll("[data-index] button")]
+              .filter(b => (b.getAttribute("aria-label") ?? b.textContent.trim()).startsWith(what))
+              .map(b => ({ b, r: b.getBoundingClientRect() })).filter(x => x.r.top > top + 4 && x.r.bottom < bottom - 4)
+              .sort((a, b) => a.r.top - b.r.top)[nth];
+            if (!found) return null;
+            focused.length = 0;
+            globalThis.watchedRow = found.b.closest("[data-index]");
+            globalThis.watchedIndex = watchedRow.dataset.index;
+            globalThis.watchedTop = watchedRow.getBoundingClientRect().top;
+            return { x: found.r.left + found.r.width / 2, y: found.r.top + found.r.height / 2, index: watchedIndex };
+          }, [what, nth]);
+          const label = `${name}: ${demo}:${kind ? ` ${kind}:` : ""} ${what} number ${nth + 1} after new rows`;
+          if (!at) {
+            check(`${label}: there is one to click`, nth > 0, "none in view");
+            break;
+          }
+          await page.mouse.click(at.x, at.y);
+          await page.waitForTimeout(400);
+          const after = await page.evaluate(() => {
+            const row = document.querySelector(`[data-virtual-list] [data-index="${watchedIndex}"]`);
+            return { focused: [...focused], moved: row ? row.getBoundingClientRect().top - watchedTop : null };
+          });
+          check(`${label}: no other row takes the focus`, after.focused.every(i => i === at.index), `row ${at.index}, focus went to ${after.focused}`);
+          check(`${label}: it stays where it is`, after.moved !== null && Math.abs(after.moved) <= slack, `moved ${after.moved}`);
+        }
+      }
+    }
+  });
+}
+
+job("Inbox: mails start unread", async page => {
+  const state = () => page.evaluate(() => [document.querySelector("#hud").textContent.split(" · ").slice(0, 2).join(), t.items(t.scroller()).filter(e => !e.querySelector(".new")).length].join());
+  await openDemo(page, "Inbox");
+  await settle(page, 300);
+  check(`${name}: Inbox: every mail starts unread`, await state() === "10,000 mails,10,000 unread,0", await state());
+  await page.locator('article[data-index="0"]').getByRole("button", { name: /^Mark read/ }).click();
+  await button(page, "New mail").click();
+  await button(page, "Load 50 older").click();
+  await page.waitForTimeout(300);
+  check(`${name}: Inbox: until it is marked, new and older ones too`, (await state()).startsWith("10,051 mails,10,050 unread"), await state());
+  for (const kind of ["reactive", "plain"]) {
+    await page.locator("[data-kind]").selectOption(kind);
+    await settle(page, 300);
+    const rows = await page.locator("article[data-index]").count();
+    await button(page, "Mark all read").click();
+    await page.waitForTimeout(300);
+    check(`${name}: Inbox: ${kind}: all marked read`, await state() === `10,051 mails,0 unread,${rows}`, `${await state()} of ${rows}`);
+    await button(page, "Mark all unread").click();
+    await page.waitForTimeout(300);
+    check(`${name}: Inbox: ${kind}: all marked unread`, await state() === "10,051 mails,10,051 unread,0", await state());
+  }
+  await openDemo(page, "Inbox");
+  await settle(page, 300);
+  check(`${name}: Inbox: and again after a reload`, await state() === "10,000 mails,10,000 unread,0", await state());
+});
+
+// With the mouse, on a mail the list's edge cuts through: a browser that focuses a button it only partly shows scrolls it
+// to the middle, which looks as if the list was loaded again. The
+// app moves the focus itself, as a mail that changed can be a new row.
+for (const width of [1440, 390]) {
+  job(`Inbox: clicks at the edge, ${width} wide`, async page => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDemo(page, "Inbox");
+    const boxTop = () => page.evaluate(() => t.scroller().getBoundingClientRect().top);
+    for (const [kind, slackHere] of [["reactive", slack], ["plain", 40]]) {
+      await page.locator("[data-kind]").selectOption(kind);
+      for (const what of ["Mark", "Star", "Archive"]) {
+        await page.evaluate(() => { const s = t.scroller(); s.scrollIntoView({ block: "center" }); s.scrollTop = 3000; });
+        await settle(page, 300);
+        // Scrolls until the list's end cuts through the button, 12 pixels of it in view.
+        const at = await page.evaluate(async what => {
+          const s = t.scroller(), end = () => s.getBoundingClientRect().bottom;
+          const button = e => [...e.querySelectorAll("button")].find(b => b.getAttribute("aria-label").startsWith(what));
+          const row = t.items(s).filter(e => button(e).getBoundingClientRect().top > end() - 60)[0];
+          s.scrollTop += button(row).getBoundingClientRect().top + 12 - end();
+          await new Promise(done => setTimeout(done, 400));
+          const r = button(row).getBoundingClientRect();
+          globalThis.above = t.items(s).filter(e => e.getBoundingClientRect().bottom < end() - 60).at(-1);
+          globalThis.aboveTop = globalThis.above.getBoundingClientRect().top;
+          return { x: r.left + r.width / 2, y: end() - 6, cut: end() - r.top };
+        }, what);
+        const [top, cost] = [await boxTop(), await page.locator("#cost").textContent()];
+        await page.mouse.click(at.x, at.y);
+        await page.waitForTimeout(500);
+        const moved = await page.evaluate(() => globalThis.above.isConnected ? globalThis.above.getBoundingClientRect().top - globalThis.aboveTop : null);
+        const says = await page.locator("#cost").textContent();
+        const label = `${name}: Inbox: ${width} wide: ${kind}: ${what} on a mail cut off at the end`;
+        const allowed = what === "Archive" ? 40 : slackHere;
+        check(`${label} was clicked`, says.startsWith(what === "Mark" ? "Read:" : `${what}:`), `${cost} > ${says}, ${at.cut} px in view`);
+        check(`${label}: the list stays`, moved !== null && Math.abs(moved) <= allowed, `moved ${moved}`);
+        check(`${label}: and so does its box`, Math.abs(await boxTop() - top) < 1, `${top} > ${await boxTop()}`);
+      }
+    }
+  });
+}
+
 job("Infinite", async page => {
   await openDemo(page, "Infinite");
   const posts = () => page.locator("#hud").textContent().then(s => Number(/^([\d,]+) of/.exec(s)[1].replaceAll(",", "")));

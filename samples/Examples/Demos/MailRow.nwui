@@ -28,12 +28,20 @@
     partial void OnInit()
     {
         OnDrawn?.Invoke();
-        OnMount(() => new Effect(() =>
+
+        // Once the row is on the page, since a row drawn for the change takes the focus. Nothing owns an effect made in
+        // OnMount, so it is ended with the row: a mail out of view would go on focusing a button that isn't its own.
+        Effect? focus = null;
+        OnMount(() => focus = new Effect(() =>
         {
             if (FocusOn.Value is { } next && next.Mail == Mail.Id)
             {
-                (next.Button == "star" ? star : next.Button == "read" ? read : archive).Focus();
+                var button = next.Button == "star" ? star : next.Button == "read" ? read : archive;
+                // Just into view first: a browser scrolls a button it can't fully show to the middle when it is focused.
+                button.ScrollIntoView();
+                button.Focus();
             }
         }));
+        OnCleanup(() => focus?.Dispose());
     }
 }
