@@ -15,8 +15,11 @@ internal static class SiteJs
     [JSImport("fetchText", Module)]
     public static extern Task<string> FetchText(string path);
 
-    [JSImport("mostRows", Module)]
-    public static extern double MostRows(string selector);
+    [JSImport("tallest", Module)]
+    public static extern double Tallest();
+
+    [JSImport("itemSize", Module)]
+    public static extern double ItemSize(double count);
 
     [JSImport("stuckHeight", Module)]
     public static extern double StuckHeight(string selector);

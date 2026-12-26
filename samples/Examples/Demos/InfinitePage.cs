@@ -13,7 +13,7 @@ namespace Examples.Demos;
 /// A feed that loads 30 more posts as its end comes near, from a pretend server that can be told to fail: each load
 /// retries a bounded number of times, then a Retry row shows; it stops at 600 posts.
 /// </summary>
-public sealed partial class InfinitePage
+public sealed partial class InfinitePage : IDemo
 {
     private const int Limit = 600;
 
@@ -24,6 +24,8 @@ public sealed partial class InfinitePage
 
     // The list exists once the page is built: what is read from it waits for that.
     private readonly Signal<bool> ready = new(false);
+
+    public int Total => posts.Value.Count;
 
     partial void OnInit() => OnMount(() => ready.Value = true);
 

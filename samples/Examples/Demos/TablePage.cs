@@ -8,7 +8,7 @@ using static NetWasm.UI.Html;
 namespace Examples.Demos;
 
 /// <summary>100,000 rows in a table with a sticky header; notes of different lengths make rows of different heights.</summary>
-public sealed partial class TablePage
+public sealed partial class TablePage : IDemo
 {
     private static readonly string[] Names = ["Ada", "Grace", "Linus", "Barbara", "Ken", "Margaret", "Alan", "Frances"];
 
@@ -18,6 +18,8 @@ public sealed partial class TablePage
     private readonly Signal<string> hold = new("None");
     private readonly Signal<ItemRange> range = new(ItemRange.Empty);
     private int nextId;
+
+    public int Total => rows.Value.Count;
 
     partial void OnInit()
     {

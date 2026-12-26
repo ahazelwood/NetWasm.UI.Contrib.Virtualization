@@ -44,7 +44,7 @@ public sealed partial class ReactiveMail : IMail
 }
 
 /// <summary>An inbox kept two ways, with what each change costs: how many rows it drew, and whether the list was read again.</summary>
-public sealed partial class InboxPage
+public sealed partial class InboxPage : IDemo
 {
     private static readonly string[] Senders = ["Ada", "Alan", "Barbara", "Edsger", "Grace", "Katherine", "Linus", "Margaret"];
     private static readonly string[] Subjects = ["Lunch on Friday?", "Build report", "Your invoice", "Notes from the meeting", "Photos", "Re: plans", "A question about the release"];
@@ -63,6 +63,8 @@ public sealed partial class InboxPage
     private int drawn;
     private int listReads;
     private int nextId;
+
+    public int Total => mails.Value.Count;
 
     partial void OnInit()
     {
@@ -183,17 +185,11 @@ public sealed partial class InboxPage
     {
         var all = mails.Value;
 
-        // The list has no limit of its own, but a browser has one for how tall an element can be. Asked only for a long
-        // list, as it lays out the page: 100,000 fit in every browser.
-        if ((long)all.Count + count > 100_000)
+        count = Demo.Fit(all.Count, count);
+        if (count == 0)
         {
-            var most = (int)Math.Min(SiteJs.MostRows(".inbox"), 1_000_000) / 10_000 * 10_000;
-            count = Math.Min(count, most - all.Count);
-            if (count <= 0)
-            {
-                cost.Value = $"{Demo.Count(all.Count)} mails: the most this browser can scroll.";
-                return;
-            }
+            cost.Value = $"{Demo.Count(all.Count)} mails: the most this browser can scroll.";
+            return;
         }
 
         // The number that was added: fewer than asked for, where the limit is near.

@@ -14,8 +14,15 @@ export async function fetchText(path) {
 
 // How much of the window's top a sticky element covers once it sticks, and 0 where the stylesheet doesn't make it stick
 // (on a phone).
-/** How many rows as high as the highest one in `selector` fit in the tallest element this browser lays out. */
-export function mostRows(selector) {
+export function stuckHeight(selector) {
+  const element = document.querySelector(selector);
+  if (!element) return 0;
+  const style = getComputedStyle(element);
+  return style.position === "sticky" ? parseFloat(style.top) + element.offsetHeight : 0;
+}
+
+/** The tallest element this browser lays out, in pixels. Measured, as zooming the page can change it. */
+export function tallest() {
   const probe = document.createElement("div");
   probe.style.cssText = "position:absolute;top:0;width:1px;height:1e9px;visibility:hidden";
   // In a box that clips it, so the page doesn't get that long for a moment.
@@ -23,15 +30,13 @@ export function mostRows(selector) {
   box.style.cssText = "position:absolute;top:0;width:1px;height:1px;overflow:hidden";
   box.append(probe);
   document.body.append(box);
-  const tallest = probe.getBoundingClientRect().height;
+  const height = probe.getBoundingClientRect().height;
   box.remove();
-  const row = Math.max(1, ...Array.from(document.querySelectorAll(`${selector} article`), e => e.offsetHeight));
-  return Math.floor(tallest / row);
+  return height;
 }
 
-export function stuckHeight(selector) {
-  const element = document.querySelector(selector);
-  if (!element) return 0;
-  const style = getComputedStyle(element);
-  return style.position === "sticky" ? parseFloat(style.top) + element.offsetHeight : 0;
+/** The pixels an item of the demo's list takes on average, as the list has them now, and 0 without a list or items. */
+export function itemSize(count) {
+  const list = document.querySelector("[data-virtual-list], [data-virtual-masonry]");
+  return list && count > 0 ? Math.max(list.scrollHeight, list.scrollWidth) / count : 0;
 }

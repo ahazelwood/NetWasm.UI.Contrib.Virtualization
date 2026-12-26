@@ -14,7 +14,7 @@ public sealed record Slide(int Id, string Title, int Hue);
 /// 10,000 cards side by side in a horizontal <see cref="VirtualList{T}"/>, each as wide as its content, with gaps.
 /// Batches go in at the left or the right end, and the view holds where the user picks.
 /// </summary>
-public sealed partial class CarouselPage
+public sealed partial class CarouselPage : IDemo
 {
     private static readonly string[] Titles = ["Now", "Coming up next week", "Fresh", "Long reads for a quiet afternoon", "Short", "Picked for you"];
 
@@ -26,6 +26,8 @@ public sealed partial class CarouselPage
     private readonly Signal<string> status = new(string.Empty);
 
     private int nextId;
+
+    public int Total => slides.Value.Count;
 
     partial void OnInit() => slides.Value = Generate(10_000);
 
@@ -42,11 +44,11 @@ public sealed partial class CarouselPage
 
     private void Add(bool atStart)
     {
-        var n = Math.Clamp(Demo.Number(batch.Value, 5), 1, 5000);
+        var n = Demo.Fit(slides.Value.Count, Math.Max(1, Demo.Number(batch.Value, 5)));
         var copy = new List<Slide>(slides.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
         slides.Value = copy;
-        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "start" : "end")}";
+        status.Value = Demo.Added(n, atStart ? "the start" : "the end");
     }
 
     private void Jump(int i)

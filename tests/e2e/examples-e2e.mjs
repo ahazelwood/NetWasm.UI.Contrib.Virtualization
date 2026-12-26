@@ -533,6 +533,42 @@ job("Inbox: 100,000 mails and more", async page => {
   await answers("reactive");
 });
 
+// What each example says of the browser's limit is what this browser has.
+job("the browser's limit", async page => {
+  for (const demo of all) {
+    await openDemo(page, demo);
+    await page.waitForFunction(() => /[1-9]/.test(document.querySelector(".limits summary")?.textContent), null, { timeout: 15000 }).catch(() => {});
+    const line = await page.locator(".limits summary").textContent();
+    const before = await page.evaluate(() => t.scroller().getBoundingClientRect().top);
+    await page.locator(".limits summary").click();
+    const rows = await page.locator(".limits-panel tbody tr").evaluateAll(all => all.map(r => [...r.cells].map(c => c.textContent)));
+    console.log(`limit ${name}: ${demo}: ${line} | ${rows.map(r => r.join(", ")).join(" | ")}`);
+    const known = rows.find(r => r[0].includes(name === "firefox" ? "Firefox" : "Chrome"));
+    check(`${name}: ${demo}: the note has this browser's limit`, /^Browser limit: about [\d,]+ \w+$/.test(line) && rows.length === 3 && rows[0][1] === known[1] && rows[0][2] === known[2], JSON.stringify([line, rows]));
+    check(`${name}: ${demo}: the open note leaves the list where it is`, await page.evaluate(() => t.scroller().getBoundingClientRect().top) === before);
+  }
+  await audit(page, "the open note");
+  await page.setViewportSize({ width: 320, height: 640 });
+  check(`${name}: at 320px the open note fits`, await page.evaluate(() => { const r = document.querySelector(".limits-panel").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }));
+});
+
+for (const demo of ["Feed", "Page feed", "Contacts", "Grid", "Masonry", "Carousel"]) job(`${demo}: as long as the browser allows`, async page => {
+  await openDemo(page, demo);
+  await settle(page, 300);
+  await page.getByLabel(demo === "Contacts" ? "Group of" : "Batch").fill("9000000");
+  const full = async () => (await page.locator("#hud").textContent()).includes("the most this browser can scroll");
+  for (let i = 0; i < 5 && !await full(); i++) {
+    await button(page, "Append").click();
+    await page.waitForTimeout(500);
+  }
+  const most = await total(page);
+  check(`${name}: ${demo}: it stops, and says so`, await full() && most > 50000, `${most}: ${await page.locator("#hud").textContent()}`);
+  if (demo === "Contacts") await page.locator("main [data-hold]").selectOption("End");
+  else await button(page, "Last").click();
+  await settle(page, 300);
+  check(`${name}: ${demo}: the last of ${most} can be reached`, await inView(page, most - 1), await page.locator("#hud").textContent());
+});
+
 job("Inbox: mails start unread", async page => {
   const state = () => page.evaluate(() => [document.querySelector("#hud").textContent.split(" · ").slice(0, 2).join(), t.items(t.scroller()).filter(e => !e.querySelector(".new")).length].join());
   await openDemo(page, "Inbox");

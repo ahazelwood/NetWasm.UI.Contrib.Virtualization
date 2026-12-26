@@ -16,7 +16,7 @@ public sealed record Person(int Id, string Name, string City, int Score, string 
 /// 100,000 rows loaded a page at a time from a pretend server with a chosen delay and failure rate: placeholders while a
 /// page loads, bounded retries when it fails, and Refresh after the server adds rows at the top.
 /// </summary>
-public sealed partial class PagedPage
+public sealed partial class PagedPage : IDemo
 {
     private static readonly string[] Names = ["Ada", "Grace", "Linus", "Barbara", "Ken", "Margaret", "Alan", "Frances", "Edsger", "Donald"];
     private static readonly string[] Cities = ["Lagos", "Lima", "Oslo", "Pune", "Quito", "Seoul", "Turin", "Ulm", "Vigo", "Xi'an"];
@@ -34,6 +34,9 @@ public sealed partial class PagedPage
     // Its own numbers, with a seed that doesn't fail the first pages: the demo would open on an empty box.
     private readonly Random luck = new(1);
     private int nextId;
+
+    // Known once the first page is there.
+    public int Total => range.Value.IsEmpty ? 0 : list.Count;
 
     partial void OnInit()
     {

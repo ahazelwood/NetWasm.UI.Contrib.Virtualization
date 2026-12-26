@@ -17,7 +17,7 @@ public sealed record Post(int Id, string Author, string Title, string Body, int 
 /// resize or move the list. Images arrive a moment after their card renders, so cards above the view grow while the
 /// user reads.
 /// </summary>
-public sealed partial class FeedPage
+public sealed partial class FeedPage : IDemo
 {
     private static readonly string[] Authors = ["Ada", "Grace", "Linus", "Barbara", "Ken", "Margaret", "Alan", "Frances"];
 
@@ -51,6 +51,8 @@ public sealed partial class FeedPage
 
     /// <summary>Scroll with the page (<see cref="VirtualList{T}.ScrollsWithPage"/>) instead of in a box.</summary>
     public bool Page { get; set; }
+
+    public int Total => posts.Value.Count;
 
     partial void OnInit()
     {
@@ -115,10 +117,10 @@ public sealed partial class FeedPage
 
     private void Add(int index) => Change(l =>
     {
-        var n = Math.Clamp(Demo.Number(batch.Value, 25), 1, 10_000);
+        var n = Demo.Fit(l.Count, Math.Max(1, Demo.Number(batch.Value, 25)));
         var i = Math.Clamp(index, 0, l.Count);
         l.InsertRange(i, Generate(n));
-        return $"added {Demo.Count(n)} at {Demo.Count(i)}";
+        return Demo.Added(n, Demo.Count(i));
     });
 
     private void Remove(int index) => Change(l =>

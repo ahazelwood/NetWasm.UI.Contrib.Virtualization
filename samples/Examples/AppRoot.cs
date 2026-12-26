@@ -18,13 +18,16 @@ public sealed class AppRoot : Component
     private const string Docs = Repo + "/blob/main/docs/guide.md";
     private const string NuGet = "https://www.nuget.org/packages/" + PackageId;
 
-    private sealed class Example(string slug, string title, string blurb, string[] files, Func<Node> render)
+    private sealed class Example(string slug, string title, string items, string blurb, string[] files, Func<IDemo> demo)
     {
         public string Slug { get; } = slug;
         public string Title { get; } = title;
         public string Blurb { get; } = blurb;
         public string[] Files { get; } = files;
-        public Func<Node> Render { get; } = render;
+        public Func<IDemo> Demo { get; } = demo;
+
+        /// <summary>What its items are called.</summary>
+        public string Items { get; } = items;
 
         /// <summary>The demo scrolls with the page, so nothing can come after it: its source goes before it.</summary>
         public bool ScrollsWithPage { get; init; }
@@ -32,39 +35,39 @@ public sealed class AppRoot : Component
 
     private static readonly Example[] All =
     [
-        new("feed", "Feed",
+        new("feed", "Feed", "posts",
             "10,000 posts of three kinds, with pictures that arrive late. Add and remove posts anywhere, jump, expand, resize: the post you are reading stays where it is.",
-            ["FeedPage.nwui", "FeedPage.cs", "PostCard.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new FeedPage().Render()),
-        new("page-feed", "Page feed",
+            ["FeedPage.nwui", "FeedPage.cs", "PostCard.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new FeedPage()),
+        new("page-feed", "Page feed", "posts",
             "The same feed scrolling with the page instead of in a box (ScrollsWithPage), with content above and below it.",
-            ["FeedPage.nwui", "FeedPage.cs", "PostCard.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new FeedPage { Page = true }.Render()) { ScrollsWithPage = true },
-        new("inbox", "Inbox",
+            ["FeedPage.nwui", "FeedPage.cs", "PostCard.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new FeedPage { Page = true }) { ScrollsWithPage = true },
+        new("inbox", "Inbox", "mails",
             "10,000 mails, or 100,000 and more, to star, read and archive, as reactive items or as plain records. The line above the list says what each change cost.",
-            ["InboxPage.nwui", "InboxPage.cs", "MailRow.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new InboxPage().Render()),
-        new("chat", "Chat",
+            ["InboxPage.nwui", "InboxPage.cs", "MailRow.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new InboxPage()),
+        new("chat", "Chat", "messages",
             "Stays at the latest message as messages arrive (AnchorMode.End), lets go when you scroll up, and loads older ones above without a jump.",
-            ["ChatPage.nwui", "ChatPage.cs", "ChatBubble.nwui"], () => new ChatPage().Render()),
-        new("contacts", "Contacts",
+            ["ChatPage.nwui", "ChatPage.cs", "ChatBubble.nwui"], () => new ChatPage()),
+        new("contacts", "Contacts", "rows",
             "5,000 contacts with sticky letter headers (IsGroupHeader): the next letter slides over the last.",
-            ["ContactsPage.nwui", "ContactsPage.cs", "HoldPicker.nwui"], () => new ContactsPage().Render()),
-        new("grid", "Grid",
+            ["ContactsPage.nwui", "ContactsPage.cs", "HoldPicker.nwui"], () => new ContactsPage()),
+        new("grid", "Grid", "photos",
             "20,000 photos in a VirtualGrid. The columns follow the width, and the photo at the top stays there when their number changes.",
-            ["GridPage.nwui", "GridPage.cs", "HoldPicker.nwui", "GoTo.nwui"], () => new GridPage().Render()),
-        new("masonry", "Masonry",
+            ["GridPage.nwui", "GridPage.cs", "HoldPicker.nwui", "GoTo.nwui"], () => new GridPage()),
+        new("masonry", "Masonry", "pins",
             "Tiles of different heights, each in the shortest column of a VirtualMasonry. They grow as their pictures arrive.",
-            ["MasonryPage.nwui", "MasonryPage.cs", "PinTile.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new MasonryPage().Render()),
-        new("carousel", "Carousel",
+            ["MasonryPage.nwui", "MasonryPage.cs", "PinTile.nwui", "HoldPicker.nwui", "GoTo.nwui"], () => new MasonryPage()),
+        new("carousel", "Carousel", "cards",
             "10,000 cards side by side (Orientation = Horizontal), each as wide as its text, with gaps.",
-            ["CarouselPage.nwui", "CarouselPage.cs", "HoldPicker.nwui", "GoTo.nwui"], () => new CarouselPage().Render()),
-        new("table", "Table",
+            ["CarouselPage.nwui", "CarouselPage.cs", "HoldPicker.nwui", "GoTo.nwui"], () => new CarouselPage()),
+        new("table", "Table", "rows",
             "100,000 rows of a real table with a sticky header (Layout = Table), rows of different heights, and sorting.",
-            ["TablePage.nwui", "TablePage.cs", "HoldPicker.nwui"], () => new TablePage().Render()),
-        new("paged", "Paged data",
+            ["TablePage.nwui", "TablePage.cs", "HoldPicker.nwui"], () => new TablePage()),
+        new("paged", "Paged data", "rows",
             "100,000 rows from a slow server that sometimes fails, a page at a time (ItemsProvider): placeholders, bounded retries and Refresh.",
-            ["PagedPage.nwui", "PagedPage.cs", "GoTo.nwui"], () => new PagedPage().Render()),
-        new("infinite", "Infinite",
+            ["PagedPage.nwui", "PagedPage.cs", "GoTo.nwui"], () => new PagedPage()),
+        new("infinite", "Infinite", "posts",
             "Loads more as the end comes near (OnNearEnd), with bounded retries and a Retry row, until there is no more (HasMore).",
-            ["InfinitePage.nwui", "InfinitePage.cs"], () => new InfinitePage().Render()),
+            ["InfinitePage.nwui", "InfinitePage.cs"], () => new InfinitePage()),
     ];
 
     protected override Node Build()
@@ -216,11 +219,12 @@ public sealed class AppRoot : Component
             sources[i] = new SourceView { Path = "source/" + file + ".txt", Lang = lang, Caption = file }.Render();
         }
 
+        var demo = example.Demo();
         var live = Div(
             Class("live"),
-            Div(Class("live-label"), Span(Class("pulse"), Attr("aria-hidden", "true")), "Live"),
+            Div(Class("live-label"), Span(Class("pulse"), Attr("aria-hidden", "true")), "Live", new LimitNote { Demo = demo, Items = example.Items, Sideways = example.Slug == "carousel" }.Render()),
             Div(Class("live-timing"), Attr("data-timing", "")),
-            Div(Class("live-body"), example.Render()));
+            Div(Class("live-body"), demo.Render()));
 
         return Div(
             Class("example"),
