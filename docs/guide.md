@@ -247,20 +247,22 @@ A chat is a list that holds its end, opens there, and loads older messages at th
 
 ```razor
 @using MessageList = NetWasm.UI.Contrib.VirtualList<MyApp.Message>
-<MessageList @ref="chat" class="chat" Label="Chat"
-             Items="@(() => messages.Value)"
-             Key="@(m => m.Id)"
-             AnchorMode="@VirtualAnchorMode.End"
-             OnEdgesChanged="@((_, end) => atEnd.Value = end)">
-    <template slot="Header"><button type="button" @onclick="LoadOlder">Older messages</button></template>
-    <template slot="Row" context="message"><p>@message.Text</p></template>
-</MessageList>
-@if (!atEnd.Value) {
-    <button type="button" @onclick="() => chat.ScrollToIndex(chat.Count - 1, ScrollAlign.End)">Jump to latest</button>
-}
+<div>
+    <MessageList @ref="chat" class="chat" Label="Chat"
+                 Items="@(() => messages.Value)"
+                 Key="@(m => m.Id)"
+                 AnchorMode="@VirtualAnchorMode.End"
+                 OnEdgesChanged="@((_, end) => atEnd.Value = end)">
+        <template slot="Header"><button type="button" @onclick="LoadOlder">Older messages</button></template>
+        <template slot="Row" context="message"><p>@message.Text</p></template>
+    </MessageList>
+    @if (!atEnd.Value) {
+        <button type="button" @onclick="() => chat.ScrollToIndex(chat.Count - 1, ScrollAlign.End)">Jump to latest</button>
+    }
+</div>
 ```
 
-A template has one root, so put the two in a `<div>`. The chat opens at the latest message. New ones come into view while the user is at the end, and change nothing on screen once
+A template has one root, hence the `<div>`. The chat opens at the latest message. New ones come into view while the user is at the end, and change nothing on screen once
 the user has scrolled up to read. `LoadOlder` puts messages before the others, and the one being read stays where it is.
 
 ## Scrolling with the page
