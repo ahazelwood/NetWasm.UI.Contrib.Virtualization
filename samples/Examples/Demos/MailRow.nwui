@@ -32,7 +32,10 @@
         {
             if (FocusOn.Value is { } next && next.Mail == Mail.Id)
             {
-                (next.Button == "star" ? star : next.Button == "read" ? read : archive).Focus();
+                var button = next.Button == "star" ? star : next.Button == "read" ? read : archive;
+                // Just into view first: a browser scrolls a button it can't fully show to the middle when it is focused.
+                button.ScrollIntoView();
+                button.Focus();
             }
         }));
     }

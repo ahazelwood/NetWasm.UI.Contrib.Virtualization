@@ -104,9 +104,8 @@ public sealed partial class InboxPage
         else if (mail is PlainMail plain)
         {
             Replace(plain with { Starred = !plain.Starred });
+            Focus(mail.Id, "star");
         }
-
-        Focus(mail.Id, "star");
     });
 
     private void Read(IMail mail) => Change("Read", () =>
@@ -119,9 +118,8 @@ public sealed partial class InboxPage
         else if (mail is PlainMail plain)
         {
             Replace(plain with { Unread = !plain.Unread });
+            Focus(mail.Id, "read");
         }
-
-        Focus(mail.Id, "read");
     });
 
     private void Archive(IMail mail) => Change("Archive", () =>
@@ -223,6 +221,7 @@ public sealed partial class InboxPage
         return -1;
     }
 
+    // For a button that is gone with its row; a reactive mail keeps its row, and so the focus.
     // For this update only: a row that comes into view later must not take the focus.
     private void Focus(int id, string button)
     {

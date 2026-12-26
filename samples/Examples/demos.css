@@ -138,6 +138,8 @@
   .controls.sticky { position: sticky; top: 72px; z-index: 2; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
 }
 @media (max-width: 960px) { #timing .timing-text { height: 9.3em; } }
+/* Room for two lines, so the list below stays where it is when the text gets shorter. */
+@media (max-width: 600px) { #cost { min-height: calc(2lh + .8rem + 1px); } }
 @media (max-width: 600px) {
   .bar:has(> .bar-title) { padding-inline-start: 0; }
   .bar-title { position: static; flex-basis: 100%; }
