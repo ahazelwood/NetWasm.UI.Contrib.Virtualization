@@ -8,6 +8,9 @@ name: Release
 # release.yml) whose scopes allow pushing new packages and new versions of NwUi.Contrib.Virtualization, and the repository
 # variable NUGET_USER set to your nuget.org profile name. Without NUGET_USER the NuGet step is skipped and only the
 # GitHub release is created.
+#
+# The release job waits for approval in the "release" environment. Name that environment in the policy on nuget.org too:
+# then NuGet refuses a workflow changed to skip it.
 
 on:
   push:
@@ -87,6 +90,8 @@ jobs:
     needs: pack
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Waits for the owner's approval (Settings > Environments > release), so a pushed tag alone publishes nothing.
+    environment: release
     permissions:
       contents: write # the GitHub release
       id-token: write # OIDC token for NuGet Trusted Publishing

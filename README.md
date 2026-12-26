@@ -165,6 +165,9 @@ pushes the package to NuGet, creates a GitHub release with the `.nupkg` and the 
 examples site. NuGet uses Trusted Publishing, so no API key is stored.
 `.github/workflows/pages.yml` redeploys the site between releases.
 
+The release job then waits for approval, in the workflow's run on GitHub (Review deployments): the `release` environment
+names who can give it (Settings > Environments > release). Nothing is published before that.
+
 For each release, first:
 
 1. `VersionPrefix` in `Directory.Build.props` is the version (for `v0.2.0-preview.1`, `0.2.0`).
