@@ -197,6 +197,20 @@ async function holdsStill(page, { demo, add: [prepend, append], jump, jumpButton
   check(`${name}: ${label}: it never moved in between either`, worst <= 2, `${worst.toFixed(1)}px in some frame`);
 }
 
+// Whether the view gets to an edge within 60 frames, by off(), a function of the page that says how far it still is
+// ("" when it is there). Frames, not a time limit: a busy machine draws them late, and the list can't be faster than
+// they are. Says how far it was, and when, for the message of a check that fails.
+const arrives = (page, off) => page.evaluate(`(async () => {
+  const off = ${off}, start = performance.now(), seen = [];
+  for (let frame = 0; frame < 60; frame++) {
+    const left = off();
+    if (left === "") return { there: true, seen: "" };
+    if (frame < 5 || frame % 10 === 0) seen.push(left + " at frame " + frame + ", " + Math.round(performance.now() - start) + "ms");
+    await new Promise(requestAnimationFrame);
+  }
+  return { there: false, seen: seen.join("; ") };
+})()`);
+
 async function edges(page, { demo, add: [prepend, append], sideways }) {
   // At the very top, reading there: what is there stays, and the new items are above it.
   await openDemo(page, demo);
@@ -209,40 +223,34 @@ async function edges(page, { demo, add: [prepend, append], sideways }) {
   await wheel(page, sideways ? 0 : 3000, sideways ? 3000 : 0);
   await settle(page);
   await page.locator("main [data-hold]").selectOption("Start");
-  const firstShows = () => page.waitForFunction(() => {
+  const firstShows = () => arrives(page, () => {
     const first = t.items(t.scroller()).find(e => Number(e.dataset.index) <= 1);
     const covered = document.querySelector(".controls.sticky")?.getBoundingClientRect().bottom ?? 0;
-    return first && t.place(first) > covered - 2 && t.place(first) < covered + innerHeight / 2;
-  }, null, { timeout: 1000 }).then(() => true, () => false);
-  check(`${name}: ${demo}: picking the start goes there at once`, await firstShows());
+    if (!first) return "no first item";
+    const from = t.place(first) - covered;
+    return from > -2 && from < innerHeight / 2 ? "" : `${from.toFixed(1)}px`;
+  });
+  let reached = await firstShows();
+  check(`${name}: ${demo}: picking the start goes there at once`, reached.there, reached.seen);
   await settle(page);
-  check(`${name}: ${demo}: and stays there`, await firstShows());
+  reached = await firstShows();
+  check(`${name}: ${demo}: and stays there`, reached.there, reached.seen);
   const before = await page.evaluate(() => t.position());
   await button(page, prepend).click();
   await settle(page);
   const after = await page.evaluate(() => t.position());
-  check(`${name}: ${demo}: held at the start, ${prepend} shows the new items`, Math.abs(after - before) <= slack && await firstShows(), `${before} to ${after}`);
+  check(`${name}: ${demo}: held at the start, ${prepend} shows the new items`, Math.abs(after - before) <= slack && (await firstShows()).there, `${before} to ${after}`);
 
   // Held at the end, picked in the middle again.
   await wheel(page, sideways ? 0 : 3000, sideways ? 3000 : 0);
   await settle(page);
   await page.locator("main [data-hold]").selectOption("End");
-  // In frames, not milliseconds: a second is 60 of them here, and fewer on a busy machine.
-  const atEnd = () => page.evaluate(async () => {
-    const seen = [];
-    for (let frame = 0; frame < 60; frame++) {
-      const left = Math.abs(t.toEnd());
-      if (left <= 2) return "";
-      if (frame % 10 === 0) seen.push(left.toFixed(1));
-      await new Promise(requestAnimationFrame);
-    }
-    return `px from it, every 10 frames: ${seen.join(", ")}`;
-  });
-  let missed = await atEnd();
-  check(`${name}: ${demo}: picking the end goes there at once`, missed === "", missed);
+  const atEnd = () => arrives(page, () => Math.abs(t.toEnd()) <= 2 ? "" : `${t.toEnd().toFixed(1)}px`);
+  reached = await atEnd();
+  check(`${name}: ${demo}: picking the end goes there at once`, reached.there, reached.seen);
   await settle(page);
-  missed = await atEnd();
-  check(`${name}: ${demo}: and stays there too`, missed === "", missed);
+  reached = await atEnd();
+  check(`${name}: ${demo}: and stays there too`, reached.there, reached.seen);
   for (const time of ["", " again"]) {
     await button(page, append).click();
     await settle(page);

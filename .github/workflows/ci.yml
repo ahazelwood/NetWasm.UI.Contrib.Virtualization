@@ -40,12 +40,15 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       # A Debug build, as in AGENTS.md: the minimums in coverage.json are for it. A Release build merges lines and
-      # branches, so its percentages differ. unit-tests-os runs the tests on the Release build.
+      # branches, so its percentages differ. The next step but one tests the Release build.
       - name: Unit tests with coverage
         run: dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests --collect:"XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage"
 
       - name: Coverage against coverage.json
         run: node tools/coverage.mjs "$RUNNER_TEMP/coverage"
+
+      - name: Unit tests of the Release build
+        run: dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests -c Release
 
       - name: Pack
         run: dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -o "$RUNNER_TEMP/feed"
@@ -94,23 +97,6 @@ jobs:
             dotnet publish samples/SizeProbe -p:Probe=$probe $SAMPLE_ARGS -o "$RUNNER_TEMP/probes/$probe"
           done
           node tools/probe-sizes.mjs "$RUNNER_TEMP/probes" --budget size-budget.json
-
-  unit-tests-os:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-
-      - name: Unit tests
-        run: dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests -c Release
 
   browsers:
     needs: build

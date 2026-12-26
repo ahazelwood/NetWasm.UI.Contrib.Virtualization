@@ -881,8 +881,10 @@ internal sealed class VirtualListCore : Component, INearEndOwner
         }
 
         // Scrolling doesn't always come with an input event (a fling that was still running, find-in-page), so an item
-        // that is out of view is let go here: held on, it would move the view for rows the user isn't near.
-        if (heldKey is { } held && IndexOfKey(held) is var h && h >= 0
+        // that is out of view is let go here: held on, it would move the view for rows the user isn't near. Not at the
+        // event of this list's own scroll, which put the item where it was: with only its end in view, and an estimate
+        // shorter than the item, it would seem to be out of view until it is measured.
+        if (userScrolling && heldKey is { } held && IndexOfKey(held) is var h && h >= 0
             && (sizes.OffsetOf(h) + sizes.SizeAt(h) < scrollTop - EdgeSlack || sizes.OffsetOf(h) > scrollTop + Viewport + EdgeSlack))
         {
             heldKey = null;
