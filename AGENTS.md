@@ -10,7 +10,7 @@ dotnet test tests/NetWasm.UI.Contrib.Virtualization.Tests --collect:"XPlat Code 
 node tools/coverage.mjs artifacts/coverage
 
 dotnet publish samples/Examples -c Release -p:NetWasmOptimization=Oz -o artifacts/Examples
-cd tests/e2e && npm install && npx playwright install && cd ../..
+cd tests/e2e && npm ci && npx playwright install && cd ../..
 node tests/e2e/examples-e2e.mjs artifacts/Examples chromium
 ```
 

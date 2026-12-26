@@ -9,7 +9,7 @@ const types = {
   ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain",
 };
 // script-src is the one NetWasm.UI documents: the NetWasm runtime loads part of itself as a module from a blob: URL.
-const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'";
+const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 const origin = "http://app.test";
 

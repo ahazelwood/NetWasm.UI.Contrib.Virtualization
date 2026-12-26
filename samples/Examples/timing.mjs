@@ -21,7 +21,9 @@ text.className = "timing-text";
 panel.append(toggle, text);
 
 // On a phone or a tablet the numbers would push the demo off the screen: there they start hidden.
-let hidden = (localStorage.getItem("virtual-feed-stats") ?? (innerWidth <= 960 ? "hidden" : "shown")) === "hidden";
+// A browser set to keep nothing throws when asked: the strip then starts the same way on every visit.
+const saved = () => { try { return localStorage.getItem("virtual-feed-stats"); } catch { return null; } };
+let hidden = (saved() ?? (innerWidth <= 960 ? "hidden" : "shown")) === "hidden";
 function showHidden() {
   panel.classList.toggle("hidden", hidden);
   toggle.textContent = hidden ? "Show timing" : "Hide";
@@ -30,7 +32,7 @@ function showHidden() {
 }
 toggle.addEventListener("click", () => {
   hidden = !hidden;
-  localStorage.setItem("virtual-feed-stats", hidden ? "hidden" : "shown");
+  try { localStorage.setItem("virtual-feed-stats", hidden ? "hidden" : "shown"); } catch { /* not remembered */ }
   showHidden();
 });
 showHidden();

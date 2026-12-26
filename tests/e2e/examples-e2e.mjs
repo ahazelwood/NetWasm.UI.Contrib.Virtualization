@@ -641,9 +641,12 @@ for (const demo of ["Carousel", "Masonry", "Grid", "Feed"]) job(`${demo}, turned
     const wanted = dir === "rtl" ? 700 : 300;
     const at = await page.evaluate(i => {
       const e = t.items(t.scroller()).find(x => Number(x.dataset.index) === i);
-      return e ? t.place(e) : null;
+      if (!e) return null;
+      // How far the item is from where the demo puts it: at the view's start, or in the middle of the carousel's.
+      const v = t.scroller().getBoundingClientRect(), r = e.getBoundingClientRect();
+      return document.querySelector("[data-example=carousel]") ? (r.left + r.right - v.left - v.right) / 2 : t.place(e);
     }, wanted);
-    check(`${name}: ${demo}: a jump finds its item after the page turned to ${dir}`, at !== null && at > -slack && at < 300, `item ${wanted} is at ${at}`);
+    check(`${name}: ${demo}: a jump finds its item after the page turned to ${dir}`, at !== null && Math.abs(at) < 20, `item ${wanted} is ${at}px off`);
   }
 });
 job("Carousel, right to left", async rtl => {

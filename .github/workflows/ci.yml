@@ -27,13 +27,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'global.json') }}
@@ -53,7 +53,7 @@ jobs:
       - name: Pack
         run: dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -o "$RUNNER_TEMP/feed"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: package
           path: ${{ runner.temp }}/feed/*.nupkg
@@ -85,7 +85,7 @@ jobs:
           grep -q '^## Choosing a layout' "$RUNNER_TEMP/examples/llms-full.txt"
           grep -q '^## Rules agents get wrong' "$RUNNER_TEMP/examples/llms-full.txt"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: examples
           path: ${{ runner.temp }}/examples
@@ -107,13 +107,13 @@ jobs:
       matrix:
         browser: [chromium, firefox, webkit]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: examples
           path: examples
@@ -122,7 +122,7 @@ jobs:
         working-directory: tests/e2e
         # The download can hang: it is stopped after 5 minutes and tried once more.
         run: |
-          npm install
+          npm ci
           timeout --kill-after=15s 5m npx playwright install --with-deps ${{ matrix.browser }} \
             || timeout --kill-after=15s 5m npx playwright install --with-deps ${{ matrix.browser }}
 
@@ -135,13 +135,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: examples
           path: examples
@@ -149,13 +149,13 @@ jobs:
       - name: Install Playwright
         working-directory: tests/e2e
         run: |
-          npm install
+          npm ci
           timeout --kill-after=15s 5m npx playwright install --with-deps chromium \
             || timeout --kill-after=15s 5m npx playwright install --with-deps chromium
 
       - run: node tests/e2e/screenshots.mjs examples pictures https://ahazelwood.github.io/NetWasm.UI.Contrib.RawHtml/ comments
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: screenshots
           path: pictures
@@ -167,12 +167,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: examples
           path: examples
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: examples
           # Dotfiles are left out by default: keep .nojekyll.

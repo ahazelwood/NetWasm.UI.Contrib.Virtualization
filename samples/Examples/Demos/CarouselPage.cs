@@ -46,7 +46,7 @@ public sealed partial class CarouselPage
         var copy = new List<Slide>(slides.Value);
         copy.InsertRange(atStart ? 0 : copy.Count, Generate(n));
         slides.Value = copy;
-        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "left" : "right")} end";
+        status.Value = $"added {Demo.Count(n)} at the {(atStart ? "start" : "end")}";
     }
 
     private void Jump()

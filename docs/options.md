@@ -12,7 +12,7 @@ A list, a table or a carousel.
 | `Items` | – | A function that returns the items. It is read where signals are tracked. Set this or `ItemsProvider`. |
 | `ItemsProvider` | – | Loads the items a page at a time: [paged data](guide.md#paged-data). |
 | `PageSize` | `50` | How many items `ItemsProvider` is asked for at once. |
-| `Key` | – | An item's identity. Without one: the item itself, or its index with `ItemsProvider`. |
+| `Key` | – | An item's identity, different for every item. Without one: the item itself, or its index with `ItemsProvider`. |
 | `EstimatedSize` | – | An item's size in pixels before it is measured. Without one: `DefaultSize`. |
 | `DefaultSize` | `120` | The size of an item without an estimate, or not loaded yet. |
 | `Overscan` | `600` | How many pixels beyond each edge of the view are rendered. |
@@ -76,7 +76,7 @@ Items in equal columns.
 | Option | Default | What it is |
 |---|---|---|
 | `Items` | – | A function that returns the items. It is read where signals are tracked. |
-| `Key` | – | An item's identity. Without one: the item itself. |
+| `Key` | – | An item's identity, different for every item. Without one: the item itself. |
 | `Columns` | `0` | The number of columns. 0 is as many as fit at `MinColumnWidth`. |
 | `MinColumnWidth` | `200` | The narrowest a column gets when `Columns` is 0, in pixels. |
 | `Gap` | `0` | Pixels between columns and between lines. |
@@ -125,7 +125,7 @@ Items of different heights, each in the shortest lane.
 | Option | Default | What it is |
 |---|---|---|
 | `Items` | – | A function that returns the items. It is read where signals are tracked. |
-| `Key` | – | An item's identity. Without one: the item itself. |
+| `Key` | – | An item's identity, different for every item. Without one: the item itself. |
 | `Lanes` | `0` | The number of lanes. 0 is as many as fit at `MinLaneWidth`. |
 | `MinLaneWidth` | `240` | The narrowest a lane gets when `Lanes` is 0, in pixels. |
 | `Gap` | `0` | Pixels between lanes and between items in a lane. |

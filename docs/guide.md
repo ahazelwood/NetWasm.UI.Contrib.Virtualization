@@ -66,13 +66,13 @@ line names the list with its item type, every option is an attribute of the same
 the view. Every read compares the keys of the new list with the old one, once: its cost grows with the list, and
 scrolling's doesn't.
 
-`Key` is an item's identity. With one, a row keeps its component, its state and its measured size when items are added
+`Key` is an item's identity: two items of a list can't have the same. With one, a row keeps its component, its state and its measured size when items are added
 before it or the item is replaced by a changed copy. Without one the item itself is the key: that suits values that
 compare by content, and needs every item to be different.
 
 A size is the row's border box, measured when it renders and again whenever it changes. Until then the list uses
 `EstimatedSize`, or `DefaultSize` for all of them. The closer the estimate, the less the scrollbar moves while the user
-scrolls. Nothing breaks when it is wrong, and an estimate that isn't a positive number is replaced by `DefaultSize`:
+scrolls. Nothing breaks when it is wrong, and an estimate that isn't a number from 1 to a million is replaced by `DefaultSize`:
 
 ```csharp
 new VirtualList<Post>
@@ -208,9 +208,12 @@ new VirtualList<Person>
 }
 ```
 
-- **Pages load as they come into view.** The token is cancelled when a page is no longer wanted: pass it on.
+- **Pages load as they come into view.** The token is cancelled when a page leaves the view before
+  it has loaded, on `Refresh()`, and when the list goes: pass it on, so the server can stop too. What a cancelled load
+  still brings is ignored.
 - **A page that fails** is tried `MaxAttempts` times (3), waiting `RetryDelayMs` (500) and then twice as long each time.
-  Then its rows stay placeholders until `Refresh()`.
+  Then its rows stay placeholders until `Refresh()`. When it is the first page there are no rows yet, so say what went
+  wrong yourself: catch the error in the provider, show your message, and throw it on.
 - **`Refresh()`** loads the pages around the view again. With a `Key` it finds the item that was at the top and keeps it
   there, also when the server added or removed some before it.
 - **`TotalCount`** sets the length of the list, so take it from a server you trust
