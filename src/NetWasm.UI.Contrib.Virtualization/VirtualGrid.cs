@@ -265,7 +265,7 @@ public sealed class VirtualGrid<T> : Component
         return holder;
     }
 
-    private int ColumnsFor(double width) => Math.Max(1, (int)Math.Floor((width + Gap) / (Math.Max(1, MinColumnWidth) + Gap)));
+    private int ColumnsFor(double width) => Math.Max(1, (int)Math.Floor((width + Gap) / Math.Max(1, Math.Max(1, MinColumnWidth) + Gap)));
 
     private object KeyOf(T item) => Key is { } key ? key(item) : item ?? throw new InvalidOperationException("A null item needs a Key.");
 
@@ -276,7 +276,7 @@ public sealed class VirtualGrid<T> : Component
         itemCount.Value = items.Count;
         shown = items;
         FollowFocus(n);
-        var lines = new GridLine[(items.Count + n - 1) / n];
+        var lines = new GridLine[(int)(((long)items.Count + n - 1) / n)];
         for (var i = 0; i < lines.Length; i++)
         {
             var start = i * n;

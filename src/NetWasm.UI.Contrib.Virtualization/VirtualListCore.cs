@@ -1004,7 +1004,10 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             return index;
         }
 
-        return paged.KeyAt(index) ?? new PlaceholderKey(index);
+        // An item can be in two loaded pages: the server added one before it between the two loads. The page loaded last
+        // is right, so the item is there, and the row left at its old place goes by its index: rows with one key can't
+        // both be shown.
+        return paged.KeyAt(index) is { } key && indexOf.TryGetValue(key, out var at) && at == index ? key : new PlaceholderKey(index);
     }
 
     private int IndexOfKey(object key)
@@ -1022,7 +1025,8 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             }
         }
 
-        return indexOf.TryGetValue(key, out var index) ? index : -1;
+        // A page can say that the list is shorter now than where a page loaded before put the item.
+        return indexOf.TryGetValue(key, out var index) && index < Count ? index : -1;
     }
 
     private double SizeFor(int index)
@@ -1320,6 +1324,12 @@ internal sealed class VirtualListCore : Component, INearEndOwner
     /// <summary>Works out the window for the scroll position and sizes known now, and renders it.</summary>
     private void Update(bool settling = false)
     {
+        // An app can hold on to a list that is off the page, and tell it to scroll or to refresh.
+        if (disposed)
+        {
+            return;
+        }
+
         if (PinEnd && sizes.Count > 0)
         {
             var end = MaxScrollTop;
@@ -1460,8 +1470,10 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             return w;
         }
 
-        var first = Math.Max(0, w.First - Math.Max(0, OverscanCount));
-        var last = Math.Min(sizes.Count - 1, w.Last + Math.Max(0, OverscanCount));
+        // No more than there are, so that the sum stays a number whatever the setting.
+        var more = Math.Max(0, Math.Min(OverscanCount, sizes.Count));
+        var first = Math.Max(0, w.First - more);
+        var last = Math.Min(sizes.Count - 1, w.Last + more);
         if (MaxItemCount > 0 && last - first + 1 > MaxItemCount)
         {
             // Keep the rows from the top of the view down, and as many above it as fit.
@@ -1660,6 +1672,12 @@ internal sealed class VirtualListCore : Component, INearEndOwner
         // Each loaded item as its page and its place in it: read through the page, so a struct item is boxed only to render.
         private readonly Dictionary<int, (ItemSource Page, int At)> loaded = new();
         private readonly Dictionary<int, BoundedLoader> pages = new();
+
+        // The pages still loading, which are few: those that leave the view are cancelled.
+        private readonly List<int> waiting = new();
+
+        // The page that may hold the item looked for after Refresh, wanted wherever the view is; -1 for none.
+        private int sought = -1;
         private int total = -1;
         private Anchor? pendingAnchor;
         private int pendingAnchorPages;
@@ -1697,6 +1715,11 @@ internal sealed class VirtualListCore : Component, INearEndOwner
 
         public override void Refresh()
         {
+            if (list.disposed)
+            {
+                return;
+            }
+
             // As a new list does (SetList): held on, an earlier jump would take the view back to its index, off the item
             // that is found again.
             list.aligning = null;
@@ -1706,12 +1729,22 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             pendingAnchorPages = 2;
             Dispose();
             pages.Clear();
+            waiting.Clear();
+            sought = -1;
             loaded.Clear();
             list.indexOf.Clear();
             list.Groups?.Clear();
             pagesLoading.Value = 0;
             list.version.Value++;
-            RequestAround(list.window.Peek());
+            if (total > 0)
+            {
+                RequestAround(list.window.Peek());
+            }
+            else
+            {
+                // Nothing is known of the list, or it was empty: as when it was mounted.
+                RequestPage(0);
+            }
         }
 
         public override void RequestAround(ItemRange w)
@@ -1722,7 +1755,23 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             }
 
             var size = Math.Max(1, list.PageSize);
-            for (var page = w.First / size; page <= Math.Min(w.Last, total - 1) / size; page++)
+            var first = w.First / size;
+            var last = Math.Min(w.Last, total - 1) / size;
+
+            // A scrollbar dragged through a long list passes many pages: only those it stops at are worth the server's
+            // time. One that was passed is asked for again when it comes back into view.
+            for (var i = waiting.Count - 1; i >= 0; i--)
+            {
+                var page = waiting[i];
+                if ((page < first || page > last) && page != sought && pages.Remove(page, out var loader))
+                {
+                    waiting.RemoveAt(i);
+                    loader.Dispose();
+                    pagesLoading.Value--;
+                }
+            }
+
+            for (var page = first; page <= last; page++)
             {
                 RequestPage(page);
             }
@@ -1748,13 +1797,22 @@ internal sealed class VirtualListCore : Component, INearEndOwner
                 async ct =>
                 {
                     var result = await provider(page * size, size, ct);
+
+                    // A provider may not look at its token: what it brings late is of another list by now, or of none.
+                    ct.ThrowIfCancellationRequested();
+                    waiting.Remove(page);
                     Scheduler.Batch(() => PageLoaded(page * size, result));
                 },
                 () => pagesLoading.Value--,
                 list.MaxAttempts,
                 list.RetryDelayMs,
-                () => pagesLoading.Value--);
+                () =>
+                {
+                    waiting.Remove(page);
+                    pagesLoading.Value--;
+                });
             pages[page] = loader;
+            waiting.Add(page);
             pagesLoading.Value++;
             loader.Start();
         }
@@ -1766,8 +1824,11 @@ internal sealed class VirtualListCore : Component, INearEndOwner
             {
                 // Only when the total changes (the first page, a refresh, a list that grew): O(n), once.
                 grown = total < 0 ? 0 : page.TotalCount - total;
-                total = Math.Max(0, page.TotalCount);
-                list.sizes.Reset(total, list.SizeFor);
+
+                // The sizes first: a total there is no room for leaves the list as it was.
+                var next = Math.Max(0, page.TotalCount);
+                list.sizes.Reset(next, list.SizeFor);
+                total = next;
             }
 
             for (var j = 0; j < page.Items.Count && start + j < total; j++)
@@ -1776,10 +1837,9 @@ internal sealed class VirtualListCore : Component, INearEndOwner
                 loaded[index] = (page.Items, j);
                 list.Groups?.Set(index, page.Items.IsHeaderAt(j));
 
-                var key = list.KeyAt(index);
                 if (list.HasKey)
                 {
-                    list.indexOf[key] = index;
+                    list.indexOf[page.Items.KeyAt(j)] = index;
                 }
 
                 // Its measured size when the key has one (after a refresh, at another index), else its estimate.
@@ -1800,7 +1860,8 @@ internal sealed class VirtualListCore : Component, INearEndOwner
                 else if (grown != 0 && Math.Max(0, list.sizes.IndexAt(list.scrollTop) + grown) is var guess && guess < total)
                 {
                     // Items were added or removed somewhere: before the view is the likely place, so look there next.
-                    RequestPage(guess / Math.Max(1, list.PageSize));
+                    sought = guess / Math.Max(1, list.PageSize);
+                    RequestPage(sought);
                 }
             }
 
@@ -2072,9 +2133,10 @@ internal sealed class ListSource<T> : ItemSource
         key is not null ? key(items[index]) : (object?)items[index] ?? throw new InvalidOperationException("A null item needs a Key.");
 
     // An estimate often comes from data (a picture's width and height), so it can be anything. One that isn't a number
-    // would make every offset after it none either, and one of 0 would let every item into the view at once.
+    // would make every offset after it none either, a tiny one would let every item into the view at once, and a huge one
+    // would swallow the others' sizes in the sums, by rounding. No item is as tall as a million pixels.
     public override double EstimateAt(int index, double fallback) =>
-        estimate is not null && index < items.Count && estimate(items[index]) is var size and > 0 and < double.PositiveInfinity ? size : fallback;
+        estimate is not null && index < items.Count && estimate(items[index]) is var size and >= 1 and <= 1_000_000 ? size : fallback;
 
     public override bool IsHeaderAt(int index) => isHeader is not null && isHeader(items[index]);
 }

@@ -117,6 +117,10 @@ public class BoundedLoaderTests
         Assert.Equal(250, other.DelayBefore(2));
         Assert.Equal(500, other.DelayBefore(3));
         Assert.Equal(250 << 16, other.DelayBefore(100));
+
+        // Doubled past what an int holds: the longest wait there is, not a negative one.
+        using var slow = new BoundedLoader(_ => Task.CompletedTask, firstDelayMs: 60_000);
+        Assert.Equal(int.MaxValue, slow.DelayBefore(100));
         Assert.Throws<ArgumentNullException>(() => new BoundedLoader(null!));
     }
 }

@@ -96,7 +96,7 @@ public sealed class BoundedLoader : IDisposable
     }
 
     /// <summary>The delay before attempt <paramref name="next"/> (2 for the first retry).</summary>
-    public int DelayBefore(int next) => next <= 1 ? 0 : FirstDelayMs << Math.Min(next - 2, 16);
+    public int DelayBefore(int next) => next <= 1 ? 0 : (int)Math.Min(int.MaxValue, (long)FirstDelayMs << Math.Min(next - 2, 16));
 
     private void Run()
     {
