@@ -66,7 +66,7 @@ public sealed partial class InboxPage
     partial void OnInit()
     {
         mails.Value = Generate(10_000);
-        CountUnread();
+        unread.Value = mails.Value.Count;
 
         var first = true;
         _ = new Effect(() =>
@@ -170,7 +170,7 @@ public sealed partial class InboxPage
     private void NewMail() => Change("New mail", () =>
     {
         var next = new List<IMail>(mails.Value.Count + 1);
-        next.AddRange(Generate(1, unread: true));
+        next.AddRange(Generate(1));
         next.AddRange(mails.Value);
         mails.Value = next;
         unread.Value++;
@@ -179,8 +179,9 @@ public sealed partial class InboxPage
     private void LoadOlder() => Change("Load older", () =>
     {
         var next = new List<IMail>(mails.Value);
-        next.AddRange(Generate(50, unread: false));
+        next.AddRange(Generate(50));
         mails.Value = next;
+        unread.Value += 50;
     });
 
     // Runs a change, and says what it cost once it is on the page.
@@ -231,17 +232,6 @@ public sealed partial class InboxPage
         After(0, () => focusOn.Value = null);
     }
 
-    private void CountUnread()
-    {
-        var count = 0;
-        foreach (var mail in mails.Value)
-        {
-            count += mail.Unread ? 1 : 0;
-        }
-
-        unread.Value = count;
-    }
-
     private void HoldAt(VirtualAnchorMode mode)
     {
         list.AnchorMode = mode;
@@ -264,15 +254,15 @@ public sealed partial class InboxPage
 
     private string Hud() => $"{Demo.Count(mails.Value.Count)} mails · {Demo.Count(unread.Value)} unread · rendering {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
 
-    // Without `unread`, every third one is.
-    private List<IMail> Generate(int count, bool? unread = null)
+    // Mails start unread, also after a reload: nothing is saved.
+    private List<IMail> Generate(int count)
     {
         var reactive = kind.Peek() == "reactive";
         var added = new List<IMail>(count);
         for (var i = 0; i < count; i++)
         {
             var id = nextId++;
-            var mail = new PlainMail(id, Senders[id % Senders.Length], $"{Subjects[id % Subjects.Length]} (mail {id})", unread ?? id % 3 == 0, false);
+            var mail = new PlainMail(id, Senders[id % Senders.Length], $"{Subjects[id % Subjects.Length]} (mail {id})", Unread: true, Starred: false);
             added.Add(reactive ? new ReactiveMail(mail) : mail);
         }
 

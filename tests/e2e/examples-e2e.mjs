@@ -434,6 +434,21 @@ for (const [demo, add, buttons, kinds] of [
   });
 }
 
+job("Inbox: mails start unread", async page => {
+  const state = () => page.evaluate(() => [document.querySelector("#hud").textContent.split(" · ").slice(0, 2).join(), t.items(t.scroller()).filter(e => !e.querySelector(".new")).length].join());
+  await openDemo(page, "Inbox");
+  await settle(page, 300);
+  check(`${name}: Inbox: every mail starts unread`, await state() === "10,000 mails,10,000 unread,0", await state());
+  await page.locator('article[data-index="0"]').getByRole("button", { name: /^Mark read/ }).click();
+  await button(page, "New mail").click();
+  await button(page, "Load 50 older").click();
+  await page.waitForTimeout(300);
+  check(`${name}: Inbox: until it is marked, new and older ones too`, (await state()).startsWith("10,051 mails,10,050 unread"), await state());
+  await openDemo(page, "Inbox");
+  await settle(page, 300);
+  check(`${name}: Inbox: and again after a reload`, await state() === "10,000 mails,10,000 unread,0", await state());
+});
+
 // With the mouse, on a mail the list's edge cuts through: a browser that focuses a button it only partly shows scrolls it
 // to the middle, which looks as if the list was loaded again. The
 // app moves the focus itself, as a mail that changed can be a new row.
