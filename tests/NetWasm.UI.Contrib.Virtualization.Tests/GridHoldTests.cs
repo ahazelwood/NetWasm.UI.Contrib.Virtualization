@@ -38,6 +38,9 @@ public class GridHoldTests
 
     private static TestElement Cell(TestRenderer r, int index) => r.Find($"article[data-index=\"{index}\"]");
 
+    // What the list measures: its row, around the line that holds the cells.
+    private static TestElement Line(TestRenderer r, int index) => Cell(r, index).Parent!.Parent!;
+
     // How far below the view's top the line of the item with this id is.
     private static double PlaceInView(TestElement scroller, IReadOnlyList<Item> items, int id) =>
         (items.TakeWhile(i => i.Id != id).Count() / Columns * LineSize) - scroller.ScrollTop;
@@ -81,9 +84,43 @@ public class GridHoldTests
         Assert.Equal(1030, scroller.ScrollTop);
 
         // Item 1040 heads no line now: the line it is in is a new one, taller or shorter than estimated.
-        r.SetRect(Cell(r, 40).Parent!, new Rect(0, 0, 800, 80));
+        r.SetRect(Line(r, 40), new Rect(0, 0, 800, 80));
 
         Assert.Equal(1030, scroller.ScrollTop);
+    }
+
+    [Fact]
+    public void An_item_with_only_its_end_in_view_is_held_when_its_new_line_is_taller_than_estimated()
+    {
+        const double taller = LineSize + 20;
+        var items = new Signal<IReadOnlyList<Item>>(Items(1000, firstId: 1000));
+        var grid = new VirtualGrid<Item>
+        {
+            Items = () => items.Value,
+            Key = i => i.Id,
+            Columns = Columns,
+            EstimatedLineSize = LineSize,
+            Overscan = 200,
+            Cell = new Slot<Item>(i => Span("cell " + i.Id)),
+        };
+        using var r = TestRenderer.Render(grid);
+        var scroller = r.Find("[data-virtual-list]");
+        r.SetRect(scroller, new Rect(0, 0, 800, 500));
+
+        // The line of item 1040 has its last 10 pixels in view.
+        r.Scroll(scroller, 0, 1000);
+        r.SetRect(Line(r, 40), new Rect(0, 0, 800, taller));
+        r.Scroll(scroller, 0, 1110);
+
+        // Its new line starts one line further down, and by its estimate ends above the view.
+        items.Value = [.. Items(5, firstId: 9000), .. items.Value];
+        Assert.Equal(1210, scroller.ScrollTop);
+
+        // The browser says that the list scrolled, and then measures the line.
+        r.Scroll(scroller, 0, 1210);
+        r.SetRect(Line(r, 45), new Rect(0, 0, 800, taller));
+
+        Assert.Equal(1210, scroller.ScrollTop);
     }
 
     [Fact]
