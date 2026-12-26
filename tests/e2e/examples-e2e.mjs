@@ -806,6 +806,10 @@ job("wide: the list is high on the page", async page => {
     await button(page, press).click();
     await page.waitForTimeout(250);
     check(`${name}: wide: Inbox: ${press} leaves the list where it is on the page`, Math.abs(await top() - was) < 1, `${was} > ${await top()}`);
+    check(`${name}: wide: Inbox: ${press}: the list is as wide as the controls`, await page.evaluate(() => {
+      const [a, b] = [document.querySelector(".controls"), t.scroller()].map(e => e.getBoundingClientRect());
+      return Math.abs(a.left - b.left) < 1 && Math.abs(a.right - b.right) < 1;
+    }));
   }
 });
 

@@ -265,7 +265,7 @@ public sealed partial class InboxPage : IDemo
 
     private void Jump(int i) => list.ScrollToIndex(i);
 
-    private string Hud() => $"{Demo.Count(mails.Value.Count)} mails · {Demo.Count(unread.Value)} unread · rendering {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
+    private string Hud() => $"{Demo.Count(mails.Value.Count)} mails · {Demo.Count(unread.Value)} unread · rows {Demo.Count(range.Value.First)}–{Demo.Count(range.Value.Last)}";
 
     // Mails start unread, also after a reload: nothing is saved.
     private List<IMail> Generate(int count)
