@@ -9,7 +9,8 @@
                     <option value="plain">plain records</option>
                 </select>
             </label>
-            <button type="button" @onclick="MarkAllRead">Mark all read</button>
+            <button type="button" @onclick="() => MarkAll(false)">Mark all read</button>
+            <button type="button" @onclick="() => MarkAll(true)">Mark all unread</button>
             <button type="button" @onclick="NewMail">New mail</button>
             <button type="button" @onclick="LoadOlder">Load 50 older</button>
             <label class="check"><input type="checkbox" @bind="arriving" /> Mail keeps arriving</label>

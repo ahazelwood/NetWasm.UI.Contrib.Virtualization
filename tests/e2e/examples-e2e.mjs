@@ -444,6 +444,17 @@ job("Inbox: mails start unread", async page => {
   await button(page, "Load 50 older").click();
   await page.waitForTimeout(300);
   check(`${name}: Inbox: until it is marked, new and older ones too`, (await state()).startsWith("10,051 mails,10,050 unread"), await state());
+  for (const kind of ["reactive", "plain"]) {
+    await page.locator("[data-kind]").selectOption(kind);
+    await settle(page, 300);
+    const rows = await page.locator("article[data-index]").count();
+    await button(page, "Mark all read").click();
+    await page.waitForTimeout(300);
+    check(`${name}: Inbox: ${kind}: all marked read`, await state() === `10,051 mails,0 unread,${rows}`, `${await state()} of ${rows}`);
+    await button(page, "Mark all unread").click();
+    await page.waitForTimeout(300);
+    check(`${name}: Inbox: ${kind}: all marked unread`, await state() === "10,051 mails,10,051 unread,0", await state());
+  }
   await openDemo(page, "Inbox");
   await settle(page, 300);
   check(`${name}: Inbox: and again after a reload`, await state() === "10,000 mails,10,000 unread,0", await state());

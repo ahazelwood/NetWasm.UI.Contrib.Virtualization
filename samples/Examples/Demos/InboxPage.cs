@@ -144,13 +144,13 @@ public sealed partial class InboxPage
         }
     });
 
-    private void MarkAllRead() => Change("Mark all read", () =>
+    private void MarkAll(bool asUnread) => Change(asUnread ? "Mark all unread" : "Mark all read", () =>
     {
         if (kind.Value == "reactive")
         {
             foreach (var mail in mails.Value)
             {
-                ((ReactiveMail)mail).Unread = false;
+                ((ReactiveMail)mail).Unread = asUnread;
             }
         }
         else
@@ -158,13 +158,13 @@ public sealed partial class InboxPage
             var next = new List<IMail>(mails.Value.Count);
             foreach (var mail in mails.Value)
             {
-                next.Add(mail.Unread ? (PlainMail)mail with { Unread = false } : mail);
+                next.Add(mail.Unread != asUnread ? (PlainMail)mail with { Unread = asUnread } : mail);
             }
 
             mails.Value = next;
         }
 
-        unread.Value = 0;
+        unread.Value = asUnread ? mails.Value.Count : 0;
     });
 
     private void NewMail() => Change("New mail", () =>
