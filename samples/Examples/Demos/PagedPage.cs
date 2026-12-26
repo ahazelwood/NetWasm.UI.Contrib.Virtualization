@@ -68,14 +68,7 @@ public sealed partial class PagedPage
         list.Refresh();
     }
 
-    private void Jump()
-    {
-        var i = Demo.Number(jump.Value, 0);
-        if (i >= 0 && i < list.Count)
-        {
-            list.ScrollToIndex(i);
-        }
-    }
+    private void Jump(int i) => list.ScrollToIndex(i);
 
     private string Hud() =>
         $"{Demo.Count(requests.Value)} page requests · {Demo.Count(failures.Value)} failed (each page retries up to 3 times) · " +

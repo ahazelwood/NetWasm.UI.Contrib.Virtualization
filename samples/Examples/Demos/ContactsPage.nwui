@@ -3,11 +3,13 @@
 <div class="demo">
     <div class="controls">
         <div class="bar">
-            <label class="field">Group of <input class="num" inputmode="numeric" @bind="batch" /></label>
-            <div class="seg">
-                <button type="button" @onclick="() => Add(true)">Prepend</button>
-                <button type="button" @onclick="() => Add(false)">Append</button>
-            </div>
+            <form class="plain" @onsubmit="() => Add(true)">
+                <label class="field">Group of <input class="num" type="number" inputmode="numeric" min="1" required="" @bind="batch" /></label>
+                <div class="seg">
+                    <button type="submit">Prepend</button>
+                    <button type="button" @onclick="() => Add(false)">Append</button>
+                </div>
+            </form>
             <HoldPicker Value="@hold" @onpick="HoldAt" />
         </div>
         <div class="bar letters">

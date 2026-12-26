@@ -56,14 +56,10 @@ public sealed partial class GridPage
         status.Value = $"added {Demo.Count(n)} at the {(atStart ? "top" : "end")}";
     }
 
-    private void Jump()
+    private void Jump(int i)
     {
-        var i = Demo.Number(jump.Value, 0);
-        if (i >= 0 && i < photos.Value.Count)
-        {
-            list.ScrollToIndex(i);
-            status.Value = $"jumped to index {Demo.Count(i)}";
-        }
+        list.ScrollToIndex(i);
+        status.Value = $"jumped to index {Demo.Count(i)}";
     }
 
     private string Hud()
