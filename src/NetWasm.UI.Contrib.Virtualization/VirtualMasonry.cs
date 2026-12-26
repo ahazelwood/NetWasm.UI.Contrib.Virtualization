@@ -236,7 +236,10 @@ public sealed class VirtualMasonry<T> : Component
     /// <summary>Where item <paramref name="index"/> is: its lane and its top, in pixels from the content's top.</summary>
     public (int Lane, double Top) PlaceOf(int index) => core.PlaceOf(index);
 
-    /// <summary>Scrolls so item <paramref name="index"/> is at the top of the view, held there as sizes settle.</summary>
+    /// <summary>
+    /// Scrolls so item <paramref name="index"/> is at the top of the view, held there as sizes settle. With
+    /// <see cref="VirtualAnchorMode.End"/>, the last item takes the view to the end of the longest lane.
+    /// </summary>
     public void ScrollToIndex(int index) => core.ScrollToIndex(index);
 
     protected override Node Build()
