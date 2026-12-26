@@ -26,8 +26,9 @@ public class LoadingAndKeysTests
     }
 
     [Fact]
-    public async Task A_masonry_is_busy_while_it_loads_more_and_loads_again_after_it_grew()
+    public void A_masonry_is_busy_while_it_loads_more_and_loads_again_after_it_grew()
     {
+        using var inline = new Late();
         var items = new Signal<IReadOnlyList<Item>>([new Item(0), new Item(1)]);
         var loads = new List<TaskCompletionSource>();
         var masonry = new VirtualMasonry<Item>
@@ -52,12 +53,10 @@ public class LoadingAndKeysTests
 
         items.Value = [.. items.Value, new Item(2)];
         loads[0].SetResult();
-        await Task.Yield();
         Assert.Equal(2, loads.Count);
 
         // This one brings nothing: it isn't asked for again.
         loads[1].SetResult();
-        await Task.Yield();
         Assert.Equal(2, loads.Count);
         Assert.Empty(r.FindAll("[aria-busy=true]"));
     }
