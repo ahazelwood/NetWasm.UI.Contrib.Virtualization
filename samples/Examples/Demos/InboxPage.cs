@@ -135,10 +135,12 @@ public sealed partial class InboxPage
         mails.Value = next;
         unread.Value -= mail.Unread ? 1 : 0;
 
-        // On to the mail that took its place, so archiving goes on from the keyboard.
+        // On to the mail that takes its place, so archiving goes on from the keyboard. Once it is there: before that, the
+        // browser would scroll to where it was.
         if (next.Count > 0)
         {
-            Focus(next[Math.Min(index, next.Count - 1)].Id, "archive");
+            var id = next[Math.Min(index, next.Count - 1)].Id;
+            Scheduler.AfterFlush(() => Focus(id, "archive"));
         }
     });
 
