@@ -4,8 +4,8 @@ Virtual lists, grids and masonry for [NetWasm.UI](https://github.com/matengo/Net
 rendered, items may have any size, and what the user is reading stays where it is while items load, change size, or are
 added above and below. A community package, not part of NetWasm.UI.
 
-> **Status: not on NuGet yet.** 0.1.0 is being prepared; until then, [build it yourself](#install). It comes from the
-> proposal in [matengo/NetWasm.UI#267](https://github.com/matengo/NetWasm.UI/issues/267). Until 1.0, a minor version may
+> **Status: 0.1, an early release** ([on NuGet](https://www.nuget.org/packages/NwUi.Contrib.Virtualization)). It comes from
+> the proposal in [matengo/NetWasm.UI#267](https://github.com/matengo/NetWasm.UI/issues/267). Until 1.0, a minor version may
 > change the API; [CHANGELOG.md](https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization/blob/main/CHANGELOG.md)
 > lists what changes.
 
@@ -31,17 +31,7 @@ readers better.
 
 ## Install
 
-It needs NetWasm.UI 0.23.0 or later. The package isn't on nuget.org yet, so build it and add the folder as a package
-source:
-
-```powershell
-git clone https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization
-cd NetWasm.UI.Contrib.Virtualization
-dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -o packages
-dotnet nuget add source "$PWD/packages" --name virtualization
-```
-
-Then, in your app's folder:
+It needs NetWasm.UI 0.23.0 or later. In your app's folder:
 
 ```powershell
 dotnet add package NwUi.Contrib.Virtualization
@@ -174,8 +164,7 @@ For each release, first:
 2. `CHANGELOG.md` has a `## [x.y.z] - yyyy-mm-dd` section; it becomes the release notes.
 3. The lines in `PublicAPI.Unshipped.txt` move to `PublicAPI.Shipped.txt`.
 
-The workflow refuses to publish if any of the three is missing. For the first release also set `OnNuGet` to `true` in
-`Directory.Build.props`, and change this page's status and [Install](#install). Then tag the commit and push the tag:
+The workflow refuses to publish if any of the three is missing. Then tag the commit and push the tag:
 
 ```powershell
 git tag -a vX.Y.Z -m "NwUi.Contrib.Virtualization X.Y.Z"

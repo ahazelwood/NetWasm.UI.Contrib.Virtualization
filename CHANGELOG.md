@@ -6,6 +6,8 @@ before 1.0, a minor version may break the API.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 First version, for NetWasm.UI 0.23.0 or later.
 
 - `VirtualList<T>`: items of any size, down or sideways, in a box, in the page or as table rows; paged data, load-more

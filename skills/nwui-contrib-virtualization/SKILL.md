@@ -16,7 +16,7 @@ source: https://ahazelwood.github.io/NetWasm.UI.Contrib.Virtualization/. For Net
 ## Setup
 
 The package ID is `NwUi.Contrib.Virtualization`; the namespace is `NetWasm.UI.Contrib`, shared by all Contrib packages. It
-needs NwUi 0.23.0 or later. If nuget.org doesn't have it yet, build it as the README's Install section says. Nothing goes in
+needs NwUi 0.23.0 or later. Nothing goes in
 `index.html` or `Program.cs`.
 
 In a template, name the component with its item type in a `@using` line:

@@ -16,8 +16,8 @@
     <PackageProjectUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ahazelwood/NetWasm.UI.Contrib.Virtualization.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <!-- For the examples site: the NuGet links and the install command. Set to true with the first release. -->
-    <OnNuGet>false</OnNuGet>
+    <!-- For the examples site: the NuGet links and the install command. -->
+    <OnNuGet>true</OnNuGet>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 </Project>
