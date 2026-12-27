@@ -171,7 +171,7 @@ git tag -a vX.Y.Z -m "NwUi.Contrib.Virtualization X.Y.Z"
 git push origin vX.Y.Z
 ```
 
-After the first release, set `PackageValidationBaselineVersion` in the package's project file to the released version, so
+After each release, set `PackageValidationBaselineVersion` in the package's project file to the released version, so
 the next pack fails on a breaking change against it.
 
 ## Security
