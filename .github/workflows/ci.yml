@@ -59,10 +59,10 @@ jobs:
           path: ${{ runner.temp }}/feed/*.nupkg
 
       # The samples use the packed package, as an app from nuget.org would. A version of its own keeps the package out
-      # of the cache's way.
+      # of the cache's way. It is older than the baseline, which package validation refuses; the pack above is validated.
       - name: Pack again for the samples
         run: |
-          dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -p:Version=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -o "$RUNNER_TEMP/samples-feed"
+          dotnet pack src/NetWasm.UI.Contrib.Virtualization -c Release -p:Version=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -p:EnablePackageValidation=false -o "$RUNNER_TEMP/samples-feed"
           echo "SAMPLE_ARGS=-c Release -p:NetWasmOptimization=Oz -p:VirtualizationPackageVersion=0.0.1-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT -p:RestoreAdditionalProjectSources=$RUNNER_TEMP/samples-feed" >> "$GITHUB_ENV"
 
       - name: Publish the examples site, prepared for GitHub Pages
