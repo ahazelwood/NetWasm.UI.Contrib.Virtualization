@@ -6,6 +6,13 @@ before 1.0, a minor version may break the API.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-27
+
+No API or behaviour changes; the package's code is the same as 0.1.0. The version now matches the other NwUi.Contrib
+packages.
+
+- Packing now compares the API with 0.1.0 and fails on a breaking change.
+
 ## [0.1.0] - 2026-12-26
 
 First version, for NetWasm.UI 0.23.0 or later.
